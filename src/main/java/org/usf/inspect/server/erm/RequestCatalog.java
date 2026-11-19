@@ -56,7 +56,7 @@ public interface RequestCatalog extends DatasetCatalog<InspectStore> {
 
     @Expose(identity = "count_error")
     default Column countError() {
-        return status().toCase().when(eq(0).or(ge(400)), true).compose().count();
+        return status().toCase().when(lt(100).or(ge(400)), true).compose().count();
     }
 
     @Expose(identity = "count_error_server")

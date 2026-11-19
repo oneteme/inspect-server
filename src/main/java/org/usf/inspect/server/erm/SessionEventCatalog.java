@@ -1,5 +1,6 @@
 package org.usf.inspect.server.erm;
 
+import org.usf.jquery.core.Column;
 import org.usf.jquery.core.ViewColumn;
 import org.usf.jquery.mvc.Bind;
 import org.usf.jquery.mvc.Expose;
@@ -7,6 +8,7 @@ import org.usf.jquery.mvc.Typed;
 
 import static org.usf.inspect.server.config.constant.FieldConstant.*;
 import static org.usf.jquery.core.JDBCType.UUID;
+import static org.usf.jquery.core.Predicate.*;
 
 public interface SessionEventCatalog extends SessionCatalog {
 
@@ -33,4 +35,24 @@ public interface SessionEventCatalog extends SessionCatalog {
     @Expose(identity = "instance_env")
     @Typed(UUID)
     ViewColumn instanceEnv();
+
+    @Expose(identity = "count_warn")
+    default Column countWarn() {
+        return type().toCase().when(eq("WARN"), true).compose().count();
+    }
+
+    @Expose(identity = "count_error")
+    default Column countError() {
+        return type().toCase().when(eq("ERROR"), true).compose().count();
+    }
+
+    @Expose(identity = "count_info")
+    default Column countInfo() {
+        return type().toCase().when(eq("INFO"), true).compose().count();
+    }
+
+    @Expose(identity = "count_action")
+    default Column countAction() {
+        return type().toCase().when(notIn("ERROR", "WARN", "INFO"), true).compose().count();
+    }
 }
