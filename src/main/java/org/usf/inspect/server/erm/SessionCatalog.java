@@ -47,6 +47,11 @@ public interface SessionCatalog extends DatasetCatalog<InspectStore> {
     @Expose(identity = "async_duration")
     ViewColumn asyncDuration();
 
+    @Expose(identity = "async_duration_notnull")
+    default Column asyncDurationNotNull() {
+        return asyncDuration().toCase().when(ge(0), asyncDuration()).orElse(0);
+    }
+
     @Expose(identity = "elapsed_time")
     default Column elapsedTime() {
         return end().minus(start()).epoch();
