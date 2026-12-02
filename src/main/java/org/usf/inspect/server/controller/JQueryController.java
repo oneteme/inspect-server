@@ -34,6 +34,13 @@ public class JQueryController {
     public Object fetchRestSession(MvcRequest mvc, HttpServletResponse res) {
     	return mvc.execute(res);
     }
+
+    @GetMapping("session/rest/stage")
+    @QueryGuard(maxRows = MAX_ROWS)
+    @QueryTemplate(dataset = "rest_session_stage", select= "count")
+    public Object fetchRestSessionStage(MvcRequest mvc, HttpServletResponse res) {
+    	return mvc.execute(res);
+    }
     
     @GetMapping("request/rest")
     @QueryGuard(maxRows = MAX_ROWS)
@@ -67,6 +74,55 @@ public class JQueryController {
     @QueryGuard(maxRows = MAX_ROWS)
     @QueryTemplate(dataset = "ldap_request", select= "count") 
     public Object getLdapRequest(MvcRequest mvc, HttpServletResponse res) {
+    	return mvc.execute(res);
+    }
+
+    @GetMapping("request/local")
+    @QueryGuard(maxRows = MAX_ROWS)
+    @QueryTemplate(dataset = "local_request", select= "count")
+    public Object getLocalRequest(MvcRequest mvc, HttpServletResponse res) {
+    	return mvc.execute(res);
+    }
+
+    @GetMapping("request/rest/stage")
+    @QueryGuard(maxRows = MAX_ROWS)
+    @QueryTemplate(dataset = "rest_request_stage", select= "count")
+    public Object getRestRequestStage(MvcRequest mvc, HttpServletResponse res) {
+    	return mvc.execute(res);
+    }
+
+    @GetMapping("request/database/stage")
+    @QueryGuard(maxRows = MAX_ROWS)
+    @QueryTemplate(dataset = "database_stage", select= "count")
+    public Object getDatabaseRequestStage(MvcRequest mvc, HttpServletResponse res) {
+    	return mvc.execute(res);
+    }
+
+    @GetMapping("request/ftp/stage")
+    @QueryGuard(maxRows = MAX_ROWS)
+    @QueryTemplate(dataset = "ftp_stage", select= "count")
+    public Object getFtpRequestStage(MvcRequest mvc, HttpServletResponse res) {
+    	return mvc.execute(res);
+    }
+
+    @GetMapping("request/smtp/stage")
+    @QueryGuard(maxRows = MAX_ROWS)
+    @QueryTemplate(dataset = "smtp_stage", select= "count")
+    public Object getSmtpRequestStage(MvcRequest mvc, HttpServletResponse res) {
+    	return mvc.execute(res);
+    }
+
+    @GetMapping("request/smtp/mail")
+    @QueryGuard(maxRows = MAX_ROWS)
+    @QueryTemplate(dataset = "smtp_mail", select= "count")
+    public Object getSmtpMail(MvcRequest mvc, HttpServletResponse res) {
+    	return mvc.execute(res);
+    }
+
+    @GetMapping("request/ldap/stage")
+    @QueryGuard(maxRows = MAX_ROWS)
+    @QueryTemplate(dataset = "ldap_stage", select= "count")
+    public Object getLdapRequestStage(MvcRequest mvc, HttpServletResponse res) {
     	return mvc.execute(res);
     }
     
