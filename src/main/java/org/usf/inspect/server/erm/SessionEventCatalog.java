@@ -46,13 +46,16 @@ public interface SessionEventCatalog extends SessionCatalog {
         return type().toCase().when(eq("ERROR"), true).compose().count();
     }
 
-    @Expose(identity = "count_info")
-    default Column countInfo() {
-        return type().toCase().when(eq("INFO"), true).compose().count();
-    }
-
     @Expose(identity = "count_action")
     default Column countAction() {
         return type().toCase().when(notIn("ERROR", "WARN", "INFO"), true).compose().count();
+    }
+
+    @Expose(identity = "fnc_type")
+    default Column fncType() {
+        return type()
+                .toCase()
+                .when(in("Initialisation","Click","Dblclick","Scroll","Scrollend","Change","Tab-focus","Tab-blur","Zoom","Resize"), "user")
+                .when(in("ERROR", "WARN", "INFO"), "log").compose();
     }
 }
