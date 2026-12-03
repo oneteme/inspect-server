@@ -12,6 +12,7 @@ import static org.usf.inspect.server.Utils.virtualThreadExecutor;
 import static org.usf.inspect.util.ExecutorServiceWrapper.wrap;
 
 import java.sql.Timestamp;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
@@ -40,7 +41,7 @@ public class PurgeService {
         log.info("------ Purge start ------");
         RuntimeException error = null;
         try {
-            var now = now().atStartOfDay().atZone(systemDefault()).toInstant();
+            var now = now(Clock.systemDefaultZone()).atStartOfDay().atZone(systemDefault()).toInstant();
             var scopes = purgeDao.selectLastApplicationInstances();
             log.info("------ Purge ------ method=selected, label=Instance, rows={}", scopes.size());
 
@@ -116,7 +117,7 @@ public class PurgeService {
     }
 
     private CompletableFuture<Void> purge() {
-        var now = LocalDate.now();
+        var now = LocalDate.now(Clock.systemDefaultZone());
         return allOf(
                 //session
                 runAsync(runnablePurge(() -> purgeDao.purgeMainSession(now), "MainSession"), functionalExecutor),

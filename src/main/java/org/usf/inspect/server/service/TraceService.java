@@ -9,6 +9,7 @@ import static org.usf.inspect.DispatchState.DISABLE;
 import static org.usf.inspect.server.model.TraceBatch.newTraceBatch;
 import static org.usf.inspect.server.service.TraceBatchDispatcherHub.serverHub;
 
+import java.time.Clock;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
@@ -57,7 +58,7 @@ public class TraceService {
 			throw new TraceDispatchConflictException("instance with id=%s has already been registered".formatted(instance.getId()));
 		}
     	serverHub().dispatch(instance); //dispatch immediately
-        serverHub().emitTrace(newTraceBatch(now(), 0, attempts, instance.getId(), emptyList())); //ensure that the trace batch is emitted after the instance has been dispatched
+        serverHub().emitTrace(newTraceBatch(now(Clock.systemUTC()), 0, attempts, instance.getId(), emptyList())); //ensure that the trace batch is emitted after the instance has been dispatched
     }
 
     @TraceableStage
@@ -65,7 +66,7 @@ public class TraceService {
         if(getDispatcherState() == DISABLE) { //avoid checking the database if the dispatcher is disabled
 			throw new TraceDispatchException("trace dispatcher is disabled");
 		}
-        var now = now();
+        var now = now(Clock.systemUTC());
 		if(attempts > 1 && hasBeenTraced(id, seq)) {
 			throw new TraceDispatchConflictException("trace batch with sequence=%s for instance.id=%s has already been processed".formatted(seq, id));
 		}

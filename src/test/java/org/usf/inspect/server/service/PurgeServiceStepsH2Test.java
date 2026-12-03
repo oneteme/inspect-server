@@ -7,6 +7,7 @@ import static org.usf.inspect.core.TraceHub.hub;
 import static org.usf.inspect.server.service.PurgeServiceTestData.*;
 
 import java.sql.Timestamp;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
@@ -147,7 +148,7 @@ class PurgeServiceStepsH2Test {
     }
 
     private Timestamp timestampDaysAgo(long days) {
-        return Timestamp.valueOf(LocalDate.now().minusDays(days).atStartOfDay());
+        return Timestamp.valueOf(LocalDate.now(Clock.systemDefaultZone()).minusDays(days).atStartOfDay());
     }
 
     private void executeSql(String fileName) {

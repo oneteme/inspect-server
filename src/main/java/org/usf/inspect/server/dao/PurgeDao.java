@@ -37,6 +37,15 @@ import lombok.extern.slf4j.Slf4j;
 @RequiredArgsConstructor
 public class PurgeDao {
 
+    private static final String MAIN_SESSION = "main_ses";
+    private static final String REST_SESSION = "rst_ses";
+    private static final String REST_REQUEST = "rst_rqt";
+    private static final String SMTP_REQUEST = "smtp_rqt";
+    private static final String FTP_REQUEST = "ftp_rqt";
+    private static final String LDAP_REQUEST = "ldap_rqt";
+    private static final String DATABASE_REQUEST = "dtb_rqt";
+    private static final String LOCAL_REQUEST = "lcl_rqt";
+
     private static final Duration DEFAULT_RETENTION = ofDays(30);
 
     private static final Retention DEFAULT_RETENTION_CONFIG = new Retention(DEFAULT_RETENTION, DEFAULT_RETENTION);
@@ -85,7 +94,9 @@ public class PurgeDao {
 
 
     public int purgeInstance(String nsp, String app, Timestamp dateLimit) {
-        return template.update("DELETE FROM e_env_ins WHERE dh_end < '" + dateLimit + "' AND cd_nsp = '" + nsp + "' AND va_app = '" + app + "';");
+        return template.update(
+                "DELETE FROM e_env_ins WHERE dh_end < ? AND cd_nsp = ? AND va_app = ?",
+                dateLimit, nsp, app);
     }
 
     public int purgeInstanceTrace(List<UUID>  ids, Timestamp before){
@@ -105,106 +116,106 @@ public class PurgeDao {
     }
 
     public int purgeMainSession(List<UUID> ids, Timestamp before){
-        return purgeRequest("main_ses", ids, before, true);
+        return purgeRequest(MAIN_SESSION, ids, before, true);
     }
 
     public int purgeMainSession(LocalDate before){
-        return purgeRequest("main_ses",Timestamp.valueOf(before.atStartOfDay()));
+        return purgeRequest(MAIN_SESSION, Timestamp.valueOf(before.atStartOfDay()));
     }
 
     public int purgeMainSessionStage(LocalDate before){
-        return purgeSessionStage("main_ses", "ses_evt",Timestamp.valueOf(before.atStartOfDay()));//TODO CHECK ses_evt
+        return purgeSessionStage(MAIN_SESSION, "ses_evt",Timestamp.valueOf(before.atStartOfDay()));//TODO CHECK ses_evt
     }
 
     public int purgeRestSession(List<UUID>  ids, Timestamp before){
-        return purgeRequest("rst_ses", ids, before, true);
+        return purgeRequest(REST_SESSION, ids, before, true);
     }
 
     public int purgeRestSession(LocalDate before){
-        return purgeRequest("rst_ses",Timestamp.valueOf(before.atStartOfDay()));
+        return purgeRequest(REST_SESSION, Timestamp.valueOf(before.atStartOfDay()));
     }
 
 
 
     public int purgeRestSessionStage(LocalDate before) {
-        return purgeSessionStage("rst_ses", "rst_ses_stg",Timestamp.valueOf(before.atStartOfDay()));
+        return purgeSessionStage(REST_SESSION, "rst_ses_stg",Timestamp.valueOf(before.atStartOfDay()));
     }
 
     public int purgeRestRequest(List<UUID>  ids, Timestamp before){
-        return purgeRequest("rst_rqt", ids, before, true);
+        return purgeRequest(REST_REQUEST, ids, before, true);
     }
 
     public int purgeRestRequest(LocalDate before){
-        return purgeRequest("rst_rqt",Timestamp.valueOf(before.atStartOfDay()));
+        return purgeRequest(REST_REQUEST, Timestamp.valueOf(before.atStartOfDay()));
     }
 
 
     public int purgeRestRequestStage(LocalDate before){
-        return purgeRequestStage("rst_rqt", "rst_rqt_stg",Timestamp.valueOf(before.atStartOfDay()));
+        return purgeRequestStage(REST_REQUEST, "rst_rqt_stg",Timestamp.valueOf(before.atStartOfDay()));
     }
 
     public int purgeMailRequestStage(LocalDate before){
-        return purgeRequestStage("smtp_rqt", "smtp_mail");
+        return purgeRequestStage(SMTP_REQUEST, "smtp_mail");
     }
 
     public int purgeSmtpRequest(List<UUID>  ids, Timestamp before){
-        return purgeRequest("smtp_rqt", ids, before, true);
+        return purgeRequest(SMTP_REQUEST, ids, before, true);
     }
 
     public int purgeSmtpRequest(LocalDate before){
-        return purgeRequest("smtp_rqt",Timestamp.valueOf(before.atStartOfDay()));
+        return purgeRequest(SMTP_REQUEST, Timestamp.valueOf(before.atStartOfDay()));
     }
 
     public int purgeSmtpRequestStage(LocalDate before){
-        return purgeRequestStage("smtp_rqt", "smtp_stg",Timestamp.valueOf(before.atStartOfDay()));
+        return purgeRequestStage(SMTP_REQUEST, "smtp_stg",Timestamp.valueOf(before.atStartOfDay()));
     }
 
 
     public int purgeFtpRequest(List<UUID>  ids, Timestamp before){
-        return purgeRequest("ftp_rqt", ids, before, true);
+        return purgeRequest(FTP_REQUEST, ids, before, true);
     }
 
     public int purgeFtpRequest(LocalDate before){
-        return purgeRequest("ftp_rqt", Timestamp.valueOf(before.atStartOfDay()));
+        return purgeRequest(FTP_REQUEST, Timestamp.valueOf(before.atStartOfDay()));
     }
 
 
     public int purgeFtpRequestStage(LocalDate before){
-        return purgeRequestStage("ftp_rqt", "ftp_stg",Timestamp.valueOf(before.atStartOfDay()));
+        return purgeRequestStage(FTP_REQUEST, "ftp_stg",Timestamp.valueOf(before.atStartOfDay()));
     }
 
     public int purgeLdapRequest(List<UUID>  ids, Timestamp before){
-        return purgeRequest("ldap_rqt", ids, before, true);
+        return purgeRequest(LDAP_REQUEST, ids, before, true);
     }
 
     public int purgeLdapRequest(LocalDate before ){
-        return purgeRequest("ldap_rqt",Timestamp.valueOf(before.atStartOfDay()));
+        return purgeRequest(LDAP_REQUEST, Timestamp.valueOf(before.atStartOfDay()));
     }
 
 
     public int purgeLdapRequestStage(LocalDate before){
-        return purgeRequestStage("ldap_rqt", "ldap_stg",Timestamp.valueOf(before.atStartOfDay()));
+        return purgeRequestStage(LDAP_REQUEST, "ldap_stg",Timestamp.valueOf(before.atStartOfDay()));
     }
 
     public int purgeDtbRequest(List<UUID>  ids, Timestamp dateLimit){
-        return purgeRequest("dtb_rqt", ids, dateLimit, true);
+        return purgeRequest(DATABASE_REQUEST, ids, dateLimit, true);
     }
 
     public int purgeDtbRequest(LocalDate before){
-        return purgeRequest("dtb_rqt",Timestamp.valueOf(before.atStartOfDay()));
+        return purgeRequest(DATABASE_REQUEST, Timestamp.valueOf(before.atStartOfDay()));
     }
 
 
     public int purgeDtbRequestStage(LocalDate before){
-        return purgeRequestStage("dtb_rqt", "dtb_stg",Timestamp.valueOf(before.atStartOfDay()));
+        return purgeRequestStage(DATABASE_REQUEST, "dtb_stg",Timestamp.valueOf(before.atStartOfDay()));
     }
 
     public int purgeLocalRequest(List<UUID>  ids, Timestamp before){
-        return purgeRequest("lcl_rqt", ids, before, true);
+        return purgeRequest(LOCAL_REQUEST, ids, before, true);
     }
 
     public int purgeLocalRequest(LocalDate before){
-        return purgeRequest("lcl_rqt",Timestamp.valueOf(before.atStartOfDay()));
+        return purgeRequest(LOCAL_REQUEST, Timestamp.valueOf(before.atStartOfDay()));
     }
 
     public int purgeLogEntry(List<UUID> ids, Timestamp before){
@@ -262,11 +273,10 @@ public class PurgeDao {
     private int purgeRequest(String tableSuffix, Timestamp before) {
         return template.update(
                 "DELETE FROM e_" + tableSuffix +
-                        " WHERE dh_str < '" + before + "'" +
+                        " WHERE dh_str < ?" +
                         " AND NOT EXISTS (" +
-                        "SELECT 1 FROM e_env_ins WHERE id_ins = cd_ins" +
-                        ");"
-        );
+                        "SELECT 1 FROM e_env_ins WHERE id_ins = cd_ins)",
+                        before);
     }
 
 
@@ -277,9 +287,9 @@ public class PurgeDao {
 
     private int purgeRequestStage(String tableSuffix, String stageTableSuffix, Timestamp before) {
         var queryStage = "DELETE FROM e_" + stageTableSuffix +
-                " WHERE dh_str < '" + before + "'" +
+                " WHERE dh_str < ?" +
                 " AND NOT EXISTS (SELECT 1 FROM e_" + tableSuffix + " WHERE id_" + tableSuffix + " = cd_" + tableSuffix + ")";
-        return stream(template.batchUpdate(queryStage)).sum();
+        return template.update(queryStage, before);
     }
 
     private int purgeRequestStage(String tableSuffix, String stageTableSuffix) {
@@ -289,62 +299,75 @@ public class PurgeDao {
     }
 
     public int purgeException() {
-      return   stream(template.batchUpdate(Arrays.stream(TraceType.values()).map(t-> purgeBuildException(t) ).toArray(String[]::new))).sum();
-
+        return Arrays.stream(TraceType.values())
+                .mapToInt(this::purgeException)
+                .sum();
     }
 
-    private String purgeBuildException(TraceType trcType) {
+    private int purgeException(TraceType trcType) {
         var tableSuffix = switch (trcType) {
-            case MAIN_SES -> "main_ses";
-            case HTTP_SES -> "rst_ses";
-            case FTP_REQ -> "ftp_rqt";
-            case JDBC_REQ -> "dtb_rqt";
-            case LDAP_REQ -> "ldap_rqt";
-            case LCL_REQ -> "lcl_rqt";
-            case SMTP_REQ -> "smtp_rqt";
-            case HTTP_REQ -> "rst_rqt";
+            case MAIN_SES -> MAIN_SESSION;
+            case HTTP_SES -> REST_SESSION;
+            case FTP_REQ -> FTP_REQUEST;
+            case JDBC_REQ -> DATABASE_REQUEST;
+            case LDAP_REQ -> LDAP_REQUEST;
+            case LCL_REQ -> LOCAL_REQUEST;
+            case SMTP_REQ -> SMTP_REQUEST;
+            case HTTP_REQ -> REST_REQUEST;
         };
 
         var idSuffix = tableSuffix;
         if (trcType == TraceType.MAIN_SES || trcType == TraceType.HTTP_SES) {
             idSuffix = "ses";
         }
-        return "DELETE FROM e_exc_inf" +
-                " WHERE va_trc_typ='" + trcType.getValue() + "'" +
-        " AND  NOT EXISTS (SELECT 1 FROM e_"
-                + tableSuffix + " WHERE  id_" + idSuffix + " = cd_trc)";
+        return template.update(
+                "DELETE FROM e_exc_inf WHERE va_trc_typ = ?" +
+                        " AND NOT EXISTS (SELECT 1 FROM e_" + tableSuffix +
+                        " WHERE id_" + idSuffix + " = cd_trc)",
+                trcType.getValue());
     }
 
 
     private int purgeSessionStage(String tableSuffix, String stageTableSuffix, Timestamp before) {
         return template.update("DELETE FROM e_" + stageTableSuffix +
-                " WHERE dh_str< '" + before + "'" +" AND NOT EXISTS (SELECT 1 FROM e_" + tableSuffix + " WHERE id_ses = cd_prn_ses);");
+                " WHERE dh_str < ?" +
+                " AND NOT EXISTS (SELECT 1 FROM e_" + tableSuffix + " WHERE id_ses = cd_prn_ses)",
+                before);
     }
     public int purgeSessionEvent(LocalDate now) {
         var before=Timestamp.valueOf(now.atStartOfDay());
         return template.update("DELETE FROM e_ses_evt"  +
-                " WHERE dh_str < '" + before + "'" + " AND NOT EXISTS (SELECT 1 FROM e_rst_ses  WHERE id_ses = cd_prn_ses) AND " +
-                "NOT EXISTS (SELECT 1 FROM e_main_ses WHERE id_ses = cd_prn_ses);");
+                " WHERE dh_str < ?" +
+                " AND NOT EXISTS (SELECT 1 FROM e_rst_ses WHERE id_ses = cd_prn_ses)" +
+                " AND NOT EXISTS (SELECT 1 FROM e_main_ses WHERE id_ses = cd_prn_ses)",
+                before);
     }
 
     //FIXME: never call
     private int purgeRequestStage(String tableSuffix, String stageTableSuffix, List<UUID> ids, Timestamp before) {
+        if (ids.isEmpty()) {
+            return 0;
+        }
+
         var subQuery = "SELECT rqt.id_" + tableSuffix +
                 " FROM e_" + tableSuffix + " rqt " +
-                " WHERE rqt.cd_ins IN (" + ids + ") " +
-                " AND rqt.dh_str < '" + before + "' " +
-                " AND rqt.dh_end < '" + before + "'";
+                " WHERE rqt.cd_ins IN (:ids) " +
+                " AND rqt.dh_str < :before " +
+                " AND rqt.dh_end < :before";
 
         var stageQuery = "DELETE FROM e_" + stageTableSuffix +
                 " WHERE cd_" + tableSuffix + " IN (" + subQuery + ") " +
-                " AND dh_str < '" + before + "' " +
-                " AND dh_end < '" + before + "'";
+                " AND dh_str < :before " +
+                " AND dh_end < :before";
 
         var exceptionQuery = "DELETE FROM e_exc_inf" +
                 " WHERE cd_trc IN (" + subQuery + ") " ;
               //  " AND va_typ = '" + type + "'";
 
-        return stream(template.batchUpdate(stageQuery, exceptionQuery)).sum();
+        var params = new MapSqlParameterSource()
+                .addValue("ids", ids)
+                .addValue("before", before);
+        return namedTemplate.update(stageQuery, params) + namedTemplate.update(exceptionQuery, params);
     }
 
     private void vacuum(String tableSuffix) {

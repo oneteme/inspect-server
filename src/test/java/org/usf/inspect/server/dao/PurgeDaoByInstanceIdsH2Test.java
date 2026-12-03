@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.usf.inspect.server.dao.PurgeDaoTestIds.*;
 
 import java.sql.Timestamp;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
@@ -174,6 +175,6 @@ class PurgeDaoByInstanceIdsH2Test {
     }
 
     private Timestamp timestampDaysAgo(long days) {
-        return Timestamp.valueOf(LocalDate.now().minusDays(days).atStartOfDay());
+        return Timestamp.valueOf(LocalDate.now(Clock.systemDefaultZone()).minusDays(days).atStartOfDay());
     }
 }

@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.usf.inspect.server.dao.PurgeDaoTestIds.*;
 
 import java.sql.Timestamp;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.util.UUID;
 
@@ -29,7 +30,7 @@ class PurgeDaoH2Test {
 
     @Test
     void purgeLdapRequest_ShouldDeleteOnlyOldOrphanRequests() {
-        var before = LocalDate.now().minusDays(7);
+        var before = LocalDate.now(Clock.systemDefaultZone()).minusDays(7);
 
         var deletedRows = purgeDao.purgeLdapRequest(before);
 
@@ -40,7 +41,7 @@ class PurgeDaoH2Test {
 
     @Test
     void purgeLdapRequestStage_ShouldDeleteOnlyOrphanStages() {
-        var before = LocalDate.now().minusDays(7);
+        var before = LocalDate.now(Clock.systemDefaultZone()).minusDays(7);
 
         var deletedRows = purgeDao.purgeLdapRequestStage(before);
 
@@ -51,7 +52,7 @@ class PurgeDaoH2Test {
 
     @Test
     void purgeFtpRequest_ShouldDeleteOnlyOldOrphanRequests() {
-        var before = LocalDate.now().minusDays(7);
+        var before = LocalDate.now(Clock.systemDefaultZone()).minusDays(7);
 
         var deletedRows = purgeDao.purgeFtpRequest(before);
 
@@ -62,7 +63,7 @@ class PurgeDaoH2Test {
 
     @Test
     void purgeFtpRequestStage_ShouldDeleteOnlyOrphanStages() {
-        var before = LocalDate.now().minusDays(7);
+        var before = LocalDate.now(Clock.systemDefaultZone()).minusDays(7);
 
         var deletedRows = purgeDao.purgeFtpRequestStage(before);
 
@@ -73,7 +74,7 @@ class PurgeDaoH2Test {
 
     @Test
     void purgeSmtpRequest_ShouldDeleteOnlyOldOrphanRequests() {
-        var before = LocalDate.now().minusDays(7);
+        var before = LocalDate.now(Clock.systemDefaultZone()).minusDays(7);
 
         var deletedRows = purgeDao.purgeSmtpRequest(before);
 
@@ -84,7 +85,7 @@ class PurgeDaoH2Test {
 
     @Test
     void purgeSmtpRequestStage_ShouldDeleteOnlyOrphanStages() {
-        var before = LocalDate.now().minusDays(7);
+        var before = LocalDate.now(Clock.systemDefaultZone()).minusDays(7);
 
         var deletedRows = purgeDao.purgeSmtpRequestStage(before);
 
@@ -97,7 +98,7 @@ class PurgeDaoH2Test {
 
     @Test
     void purgeMainSession_ShouldDeleteOnlyOldOrphanSessions() {
-        var before = LocalDate.now().minusDays(7);
+        var before = LocalDate.now(Clock.systemDefaultZone()).minusDays(7);
 
         var deletedRows = purgeDao.purgeMainSession(before);
 
@@ -109,7 +110,7 @@ class PurgeDaoH2Test {
 
     @Test
     void purgeRestSession_ShouldDeleteOnlyOldOrphanSessions() {
-        var before = LocalDate.now().minusDays(7);
+        var before = LocalDate.now(Clock.systemDefaultZone()).minusDays(7);
 
         var deletedRows = purgeDao.purgeRestSession(before);
 
@@ -130,7 +131,7 @@ class PurgeDaoH2Test {
 
     @Test
     void purgeInstanceTrace_ShouldDeleteOnlyOldOrphanTraces() {
-        var before = LocalDate.now().minusDays(7);
+        var before = LocalDate.now(Clock.systemDefaultZone()).minusDays(7);
 
         var deletedRows = purgeDao.purgeInstanceTrace(before);
 
@@ -142,7 +143,7 @@ class PurgeDaoH2Test {
 
     @Test
     void purgeResourceUsage_ShouldDeleteOnlyOldOrphanUsages() {
-        var before = LocalDate.now().minusDays(7);
+        var before = LocalDate.now(Clock.systemDefaultZone()).minusDays(7);
 
         var deletedRows = purgeDao.purgeResourceUsage(before);
 
@@ -154,7 +155,7 @@ class PurgeDaoH2Test {
 
     @Test
     void purgeLogEntry_ShouldDeleteOnlyOldOrphanLogs() {
-        var before = LocalDate.now().minusDays(7);
+        var before = LocalDate.now(Clock.systemDefaultZone()).minusDays(7);
 
         var deletedRows = purgeDao.purgeLogEntry(before);
 
@@ -166,7 +167,7 @@ class PurgeDaoH2Test {
 
     @Test
     void purgeSessionEvent_ShouldDeleteOnlyOldOrphanEvents() {
-        var before = LocalDate.now().minusDays(7);
+        var before = LocalDate.now(Clock.systemDefaultZone()).minusDays(7);
 
         var deletedRows = purgeDao.purgeSessionEvent(before);
 
@@ -182,6 +183,22 @@ class PurgeDaoH2Test {
         assertEquals(1, deletedRows);
         assertEquals(1, countById("o_brw_cfg", "cd_ins", LINKED_INSTANCE_ID));
         assertEquals(0, countById("o_brw_cfg", "cd_ins", ORPHAN_BROWSER_CONFIG_ID));
+    }
+
+    @Test
+    void purgeInstance_ShouldTreatAppAsAValue() {
+        var id = UUID.randomUUID();
+        var now = Timestamp.valueOf(LocalDate.now(Clock.systemDefaultZone()).atStartOfDay());
+        jdbcTemplate.update(
+                "INSERT INTO e_env_ins (id_ins, va_typ, dh_str, dh_end, va_app, va_env, cd_nsp) " +
+                        "VALUES (?, ?, ?, ?, ?, ?, ?)",
+                id, "SERVER", now, now, "test-app", "dev", "test-namespace");
+
+        var deletedRows = purgeDao.purgeInstance(
+                "test-namespace", "test-app' OR '1'='1", Timestamp.valueOf(LocalDate.now(Clock.systemDefaultZone()).plusDays(1).atStartOfDay()));
+
+        assertEquals(0, deletedRows);
+        assertEquals(1, countById("e_env_ins", "id_ins", id));
     }
 
     private int countById(String table, String column, UUID id) {
@@ -201,7 +218,7 @@ class PurgeDaoH2Test {
     }
 
     private Timestamp timestampDaysAgo(long days) {
-        return Timestamp.valueOf(LocalDate.now().minusDays(days).atStartOfDay());
+        return Timestamp.valueOf(LocalDate.now(Clock.systemDefaultZone()).minusDays(days).atStartOfDay());
     }
 
     private int countOldByDhStr(String table, Timestamp dh_str) {
