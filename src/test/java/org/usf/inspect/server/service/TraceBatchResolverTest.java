@@ -12,6 +12,7 @@ import org.usf.inspect.TraceSignal;
 import org.usf.inspect.TraceUpdate;
 import org.usf.inspect.server.model.Pair;
 
+import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -25,6 +26,10 @@ import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 class TraceBatchResolverTest {
+
+    private static final UUID FIRST_TRACE_ID = UUID.fromString("11111111-1111-1111-1111-111111111111");
+    private static final UUID SECOND_TRACE_ID = UUID.fromString("22222222-2222-2222-2222-222222222222");
+    private static final String DATABASE_ERROR = "Database error";
 
     @Mock
     private Consumer<List<TestInitializer>> insertPartialBatchExecutor;
@@ -74,8 +79,8 @@ class TraceBatchResolverTest {
     void testResolve_WithOnlyInitializers_ShouldCallInsertPartialBatch() {
         // Given
         List<EventTrace> traces = List.of(
-                new TestInitializer(UUID.fromString("11111111-1111-1111-1111-111111111111"), Instant.now()),
-                new TestInitializer(UUID.fromString("22222222-2222-2222-2222-222222222222"), Instant.now())
+                new TestInitializer(FIRST_TRACE_ID, Instant.now(Clock.systemUTC())),
+                new TestInitializer(SECOND_TRACE_ID, Instant.now(Clock.systemUTC()))
         );
 
         // When
@@ -92,8 +97,8 @@ class TraceBatchResolverTest {
     void testResolve_WithOnlyCallbacks_ShouldCallUpdateBatch() {
         // Given
         List<EventTrace> traces = List.of(
-                new TestCallback(UUID.fromString("11111111-1111-1111-1111-111111111111"), Instant.now()),
-                new TestCallback(UUID.fromString("22222222-2222-2222-2222-222222222222"), Instant.now())
+                new TestCallback(FIRST_TRACE_ID, Instant.now(Clock.systemUTC())),
+                new TestCallback(SECOND_TRACE_ID, Instant.now(Clock.systemUTC()))
         );
 
         // When
@@ -109,8 +114,8 @@ class TraceBatchResolverTest {
     @Test
     void testResolve_WithMatchingInitializerAndCallback_ShouldCallInsertCompleteBatch() {
         // Given
-        UUID id = UUID.fromString("11111111-1111-1111-1111-111111111111");
-        Instant start = Instant.now();
+        UUID id = FIRST_TRACE_ID;
+        Instant start = Instant.now(Clock.systemUTC());
         Instant end = start.plusSeconds(10);
 
         List<EventTrace> traces = List.of(
@@ -138,10 +143,10 @@ class TraceBatchResolverTest {
     @Test
     void testResolve_WithMixedTraces_ShouldCallAllAppropriateExecutors() {
         // Given
-        UUID id1 = UUID.fromString("11111111-1111-1111-1111-111111111111");
-        UUID id2 = UUID.fromString("22222222-2222-2222-2222-222222222222");
+        UUID id1 = FIRST_TRACE_ID;
+        UUID id2 = SECOND_TRACE_ID;
         UUID id3 = UUID.fromString("33333333-3333-3333-3333-333333333333");
-        Instant now = Instant.now();
+        Instant now = Instant.now(Clock.systemUTC());
         List<EventTrace> traces = List.of(
                 new TestInitializer(id1, now),                    // Sans callback -> partial
                 new TestInitializer(id2, now),                    // Avec callback -> complete
@@ -171,8 +176,8 @@ class TraceBatchResolverTest {
     @Test
     void testResolve_WithMultipleInitializersSameId_ShouldSelectEarliest() {
         // Given
-        UUID id = UUID.fromString("11111111-1111-1111-1111-111111111111");
-        Instant early = Instant.now();
+        UUID id = FIRST_TRACE_ID;
+        Instant early = Instant.now(Clock.systemUTC());
         Instant late = early.plusSeconds(10);
 
         List<EventTrace> traces = List.of(
@@ -194,8 +199,8 @@ class TraceBatchResolverTest {
     @Test
     void testResolve_WithMultipleCallbacksSameId_ShouldSelectLatest() {
         // Given
-        UUID id = UUID.fromString("11111111-1111-1111-1111-111111111111");
-        Instant early = Instant.now();
+        UUID id = FIRST_TRACE_ID;
+        Instant early = Instant.now(Clock.systemUTC());
         Instant late = early.plusSeconds(10);
 
         List<EventTrace> traces = List.of(
@@ -217,9 +222,9 @@ class TraceBatchResolverTest {
     void testResolve_WhenInsertPartialThrowsException_ShouldReturnFailedTraces() {
         // Given
         List<EventTrace> traces = List.of(
-                new TestInitializer(UUID.fromString("11111111-1111-1111-1111-111111111111"), Instant.now())
+                new TestInitializer(FIRST_TRACE_ID, Instant.now(Clock.systemUTC()))
         );
-        doThrow(new RuntimeException("Database error")).when(insertPartialBatchExecutor).accept(anyList());
+        doThrow(new RuntimeException(DATABASE_ERROR)).when(insertPartialBatchExecutor).accept(anyList());
 
         // When
         List<EventTrace> result = resolver.process(traces);
@@ -233,9 +238,9 @@ class TraceBatchResolverTest {
     void testResolve_WhenUpdateBatchThrowsException_ShouldReturnFailedTraces() {
         // Given
         List<EventTrace> traces = List.of(
-                new TestCallback(UUID.fromString("11111111-1111-1111-1111-111111111111"), Instant.now())
+                new TestCallback(FIRST_TRACE_ID, Instant.now(Clock.systemUTC()))
         );
-        doThrow(new RuntimeException("Database error")).when(updateBatchExecutor).accept(anyList());
+        doThrow(new RuntimeException(DATABASE_ERROR)).when(updateBatchExecutor).accept(anyList());
 
         // When
         List<EventTrace> result = resolver.process(traces);
@@ -248,12 +253,12 @@ class TraceBatchResolverTest {
     @Test
     void testResolve_WhenInsertCompleteThrowsException_ShouldReturnBothInitAndCallback() {
         // Given
-        UUID id = UUID.fromString("11111111-1111-1111-1111-111111111111");
+        UUID id = FIRST_TRACE_ID;
         List<EventTrace> traces = List.of(
-                new TestInitializer(id, Instant.now()),
-                new TestCallback(id, Instant.now().plusSeconds(5))
+                new TestInitializer(id, Instant.now(Clock.systemUTC())),
+                new TestCallback(id, Instant.now(Clock.systemUTC()).plusSeconds(5))
         );
-        doThrow(new RuntimeException("Database error")).when(insertCompleteBatchExecutor).accept(anyList());
+        doThrow(new RuntimeException(DATABASE_ERROR)).when(insertCompleteBatchExecutor).accept(anyList());
 
         // When
         List<EventTrace> result = resolver.process(traces);
@@ -268,7 +273,7 @@ class TraceBatchResolverTest {
     void testResolve_WithNonCompletableTraces_ShouldIgnoreThem() {
         // Given
         List<EventTrace> traces = new ArrayList<>();
-        traces.add(new TestInitializer(UUID.fromString("11111111-1111-1111-1111-111111111111"), Instant.now()));
+        traces.add(new TestInitializer(FIRST_TRACE_ID, Instant.now(Clock.systemUTC())));
         traces.add(new NonCompletableTrace()); // Trace qui n'est pas Initializer ni Callback
 
         // When
@@ -283,11 +288,11 @@ class TraceBatchResolverTest {
     @Test
     void testResolve_WithMultipleCompleteAndPartialTraces_ShouldProcessCorrectly() {
         // Given
-        UUID id1 = UUID.fromString("11111111-1111-1111-1111-111111111111");
-        UUID id2 = UUID.fromString("22222222-2222-2222-2222-222222222222");
+        UUID id1 = FIRST_TRACE_ID;
+        UUID id2 = SECOND_TRACE_ID;
         UUID id3 = UUID.fromString("33333333-3333-3333-3333-333333333333");
         UUID id4 = UUID.fromString("44444444-4444-4444-4444-444444444444");
-        Instant now = Instant.now();
+        Instant now = Instant.now(Clock.systemUTC());
         List<EventTrace> traces = List.of(
                 new TestInitializer(id1, now),
                 new TestCallback(id1, now.plusSeconds(1)),

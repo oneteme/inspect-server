@@ -37,6 +37,13 @@ import static org.usf.jquery.core.Mappers.toListMapper;
 @RequiredArgsConstructor
 public class RequestService {
 
+    private static final String COLUMN_COMMAND = "command";
+    private static final String COLUMN_PARENT = "parent";
+    private static final String COLUMN_PROTOCOL = "protocol";
+    private static final String COLUMN_START = "start";
+    private static final String COLUMN_STATUS = "status";
+    private static final String COLUMN_THREAD = "thread";
+
     private final RequestDao dao;
     private final ExecutorService executorService = wrap(virtualThreadExecutor("inspect-tree", 10));
 
@@ -308,21 +315,21 @@ public class RequestService {
                 RestSessionWrapper session = new RestSessionWrapper();
                 session.setId(rs.getObject("id", UUID.class));
                 session.setMethod(rs.getString("method"));
-                session.setProtocol(rs.getString("protocol"));
+                session.setProtocol(rs.getString(COLUMN_PROTOCOL));
                 session.setHost(rs.getString("host"));
                 session.setPort(rs.getInt("port"));
                 session.setPath(rs.getString("path"));
                 session.setQuery(rs.getString("query"));
                 session.setContentType((rs.getString("media")));
                 session.setAuthScheme((rs.getString("auth")));
-                session.setStatus(rs.getShort("status"));
+                session.setStatus(rs.getShort(COLUMN_STATUS));
                 session.setInDataSize(rs.getLong("sizeIn"));
                 session.setOutDataSize(rs.getLong("sizeOut"));
                 session.setInContentEncoding(rs.getString("contentEncodingIn"));
                 session.setOutContentEncoding(rs.getString("contentEncodingOut"));
-                session.setStart(fromNullableTimestamp(rs.getTimestamp("start")));
+                session.setStart(fromNullableTimestamp(rs.getTimestamp(COLUMN_START)));
                 session.setEnd(fromNullableTimestamp(rs.getTimestamp("end")));
-                session.setThreadName(rs.getString("thread"));
+                session.setThreadName(rs.getString(COLUMN_THREAD));
                 session.setName(rs.getString("apiName"));
                 session.setUserAgent(rs.getString("userAgt"));
                 session.setUser(rs.getString("user"));
@@ -376,11 +383,11 @@ public class RequestService {
                 MainSessionWrapper main = new MainSessionWrapper();
                 main.setId(rs.getObject("id", java.util.UUID.class));
                 main.setName(rs.getString("name"));
-                main.setStart(fromNullableTimestamp(rs.getTimestamp("start")));
+                main.setStart(fromNullableTimestamp(rs.getTimestamp(COLUMN_START)));
                 main.setEnd(fromNullableTimestamp(rs.getTimestamp("end")));
                 main.setType(rs.getString("type"));
                 main.setLocation(rs.getString("location"));
-                main.setThreadName(rs.getString("thread"));
+                main.setThreadName(rs.getString(COLUMN_THREAD));
                 main.setAppName(rs.getString("appName"));
                 main.setOs(rs.getString("os"));
                 main.setRe(rs.getString("re"));
@@ -432,22 +439,22 @@ public class RequestService {
             List<RestRequestWrapper> outs = new ArrayList<>();
             while (rs.next()) {
                 RestRequestWrapper out = new RestRequestWrapper();
-                out.setSessionId(rs.getObject("parent", UUID.class));
+                out.setSessionId(rs.getObject(COLUMN_PARENT, UUID.class));
                 out.setId(rs.getObject("id", UUID.class));
-                out.setProtocol(rs.getString("protocol"));
+                out.setProtocol(rs.getString(COLUMN_PROTOCOL));
                 out.setHost(rs.getString("host"));
                 out.setPort(rs.getInt("port"));
                 out.setPath(rs.getString("path"));
                 out.setQuery(rs.getString("query"));
                 out.setMethod(rs.getString("method"));
-                out.setStatus(rs.getShort("status"));
+                out.setStatus(rs.getShort(COLUMN_STATUS));
                 out.setInDataSize(rs.getLong("sizeIn"));
                 out.setOutDataSize(rs.getLong("sizeOut"));
                 out.setInContentEncoding(rs.getString("contentEncodingIn"));
                 out.setOutContentEncoding(rs.getString("contentEncodingOut"));
-                out.setStart(fromNullableTimestamp(rs.getTimestamp("start")));
+                out.setStart(fromNullableTimestamp(rs.getTimestamp(COLUMN_START)));
                 out.setEnd(fromNullableTimestamp(rs.getTimestamp("end")));
-                out.setThreadName(rs.getString("thread"));
+                out.setThreadName(rs.getString(COLUMN_THREAD));
                 out.setLinked(rs.getBoolean("linked"));
                 out.setAuthScheme(rs.getString("auth"));
                 outs.add(out);
@@ -475,21 +482,21 @@ public class RequestService {
             List<DatabaseRequestWrapper> outs = new ArrayList<>();
             while (rs.next()) {
                 DatabaseRequestWrapper out = new DatabaseRequestWrapper();
-                out.setSessionId(rs.getObject("parent", UUID.class));
+                out.setSessionId(rs.getObject(COLUMN_PARENT, UUID.class));
                 out.setId(rs.getObject("id", UUID.class));
                 out.setHost(rs.getString("host"));
                 out.setPort(rs.getInt("port"));
                 out.setName(rs.getString("db"));
-                out.setStart(fromNullableTimestamp(rs.getTimestamp("start")));
+                out.setStart(fromNullableTimestamp(rs.getTimestamp(COLUMN_START)));
                 out.setEnd(fromNullableTimestamp(rs.getTimestamp("end")));
                 out.setUser(rs.getString("user"));
-                out.setThreadName(rs.getString("thread"));
+                out.setThreadName(rs.getString(COLUMN_THREAD));
                 out.setDriverVersion(rs.getString("driver"));
                 out.setProductName(rs.getString("dbName"));
                 out.setProductVersion(rs.getString("dbVersion"));
-                out.setStatus(rs.getShort("status"));
+                out.setStatus(rs.getShort(COLUMN_STATUS));
                 out.setActions(new ArrayList<>());
-                out.setCommand(rs.getString("command"));
+                out.setCommand(rs.getString(COLUMN_COMMAND));
                 out.setSchema(rs.getString("schema"));
                 outs.add(out);
             }
@@ -515,19 +522,19 @@ public class RequestService {
             List<FtpRequestWrapper> outs = new ArrayList<>();
             while (rs.next()) {
                 FtpRequestWrapper out = new FtpRequestWrapper();
-                out.setSessionId(rs.getObject("parent", UUID.class));
+                out.setSessionId(rs.getObject(COLUMN_PARENT, UUID.class));
                 out.setId(rs.getObject("id", UUID.class));
                 out.setHost(rs.getString("host"));
                 out.setPort(rs.getInt("port"));
-                out.setProtocol(rs.getString("protocol"));
+                out.setProtocol(rs.getString(COLUMN_PROTOCOL));
                 out.setServerVersion(rs.getString("serverVersion"));
                 out.setClientVersion(rs.getString("clientVersion"));
-                out.setStart(fromNullableTimestamp(rs.getTimestamp("start")));
+                out.setStart(fromNullableTimestamp(rs.getTimestamp(COLUMN_START)));
                 out.setEnd(fromNullableTimestamp(rs.getTimestamp("end")));
-                out.setCommand(rs.getString("command"));
+                out.setCommand(rs.getString(COLUMN_COMMAND));
                 out.setUser(rs.getString("user"));
-                out.setThreadName(rs.getString("thread"));
-                out.setStatus(rs.getShort("status"));
+                out.setThreadName(rs.getString(COLUMN_THREAD));
+                out.setStatus(rs.getShort(COLUMN_STATUS));
                 out.setActions(new ArrayList<>());
                 outs.add(out);
             }
@@ -552,16 +559,16 @@ public class RequestService {
             List<MailRequestWrapper> outs = new ArrayList<>();
             while (rs.next()) {
                 MailRequestWrapper out = new MailRequestWrapper();
-                out.setSessionId(rs.getObject("parent", UUID.class));
+                out.setSessionId(rs.getObject(COLUMN_PARENT, UUID.class));
                 out.setId(rs.getObject("id", UUID.class));
                 out.setHost(rs.getString("host"));
                 out.setPort(rs.getInt("port"));
-                out.setStart(fromNullableTimestamp(rs.getTimestamp("start")));
+                out.setStart(fromNullableTimestamp(rs.getTimestamp(COLUMN_START)));
                 out.setEnd(fromNullableTimestamp(rs.getTimestamp("end")));
-                out.setCommand(rs.getString("command"));
+                out.setCommand(rs.getString(COLUMN_COMMAND));
                 out.setUser(rs.getString("user"));
-                out.setThreadName(rs.getString("thread"));
-                out.setStatus(rs.getShort("status"));
+                out.setThreadName(rs.getString(COLUMN_THREAD));
+                out.setStatus(rs.getShort(COLUMN_STATUS));
                 out.setActions(new ArrayList<>());
                 outs.add(out);
             }
@@ -586,17 +593,17 @@ public class RequestService {
             List<DirectoryRequestWrapper> outs = new ArrayList<>();
             while (rs.next()) {
                 DirectoryRequestWrapper out = new DirectoryRequestWrapper();
-                out.setSessionId(rs.getObject("parent", UUID.class));
+                out.setSessionId(rs.getObject(COLUMN_PARENT, UUID.class));
                 out.setId(rs.getObject("id", UUID.class));
                 out.setHost(rs.getString("host"));
                 out.setPort(rs.getInt("port"));
-                out.setProtocol(rs.getString("protocol"));
-                out.setStart(fromNullableTimestamp(rs.getTimestamp("start")));
+                out.setProtocol(rs.getString(COLUMN_PROTOCOL));
+                out.setStart(fromNullableTimestamp(rs.getTimestamp(COLUMN_START)));
                 out.setEnd(fromNullableTimestamp(rs.getTimestamp("end")));
-                out.setCommand(rs.getString("command"));
+                out.setCommand(rs.getString(COLUMN_COMMAND));
                 out.setUser(rs.getString("user"));
-                out.setThreadName(rs.getString("thread"));
-                out.setStatus(rs.getShort("status"));
+                out.setThreadName(rs.getString(COLUMN_THREAD));
+                out.setStatus(rs.getShort(COLUMN_STATUS));
                 out.setActions(new ArrayList<>());
                 outs.add(out);
             }

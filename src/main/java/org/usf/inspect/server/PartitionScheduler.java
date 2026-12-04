@@ -8,6 +8,7 @@ import org.usf.inspect.server.model.Partition;
 import org.usf.inspect.server.model.PartitionedTable;
 import org.usf.inspect.server.service.ScriptService;
 
+import java.time.Clock;
 import java.time.YearMonth;
 import java.util.EnumMap;
 import java.util.Map;
@@ -30,7 +31,7 @@ public class PartitionScheduler {
 
     @Scheduled(cron= "${inspect.server.partition.schedule:0 0 0 L * ?}")
     public void createPartition(){
-        var now = YearMonth.now().plusMonths(1);
+        var now = YearMonth.now(Clock.systemDefaultZone()).plusMonths(1);
         scriptService.createPartitions(now, now, toConfigMap());
     }
 
