@@ -11,6 +11,7 @@ import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.concurrent.ExecutorService;
+import java.util.regex.Pattern;
 import java.util.stream.LongStream;
 
 import lombok.AccessLevel;
@@ -59,10 +60,16 @@ public final class Utils {
 		return newFixedThreadPool(size, ofVirtual().name(name + "-", 0).factory());
 	}
 
+	private static final Pattern BOT_USER_AGENT = Pattern.compile("bot|spider|crawler|externalhit|slurp", Pattern.CASE_INSENSITIVE);
+
 	//FIXME(@YoussefDahi) declare regex pattern as static final and reuse it
 	public static String userAgentExtract(String userAgent) {
 		if (userAgent == null) return null;
 		try {
+			// pour voir bots -> ils utilisent souvent "Chrome", là ils sont conservés bruts (pas normalisés en navigateur)
+			if (BOT_USER_AGENT.matcher(userAgent).find()) {
+				return userAgent;
+			}
 			if (userAgent.contains("Mozilla")) {
 
 				var os = java.util.regex.Pattern.compile("Mozilla/([\\d.]+) (\\([^)]+\\))").matcher(userAgent);
