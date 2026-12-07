@@ -16,7 +16,9 @@ import java.util.stream.LongStream;
 
 import lombok.AccessLevel;
 import lombok.NoArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 
+@Slf4j
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class Utils {
 
@@ -102,6 +104,7 @@ public final class Utils {
 			}
 			return userAgent;
 		} catch (Exception e) {
+			log.error("Utils.userAgentExtract: error while extracting user agent from '{}'", userAgent, e);
 			return userAgent;
 		}
 	}
@@ -111,26 +114,28 @@ public final class Utils {
 			try {
 				var cnt = contentType.split("/");
 				var val = cnt.length == 2 ? cnt[1] : contentType;
-				if(val.contains("json") || val.contains("problem+json")) return "json";
-				if(val.contains("xml")) return "xml";
-				if(val.contains("octet-stream")) return "stream";
-				if(val.contains("vnd.openxmlformats-officedocument.spreadsheetml.sheet")) return "xlsx";
-				if(val.contains("vnd.ms-excel")) return "xls";
-				if(val.contains("zip")) return "zip";
-				if(val.contains("gzip")) return "gzip";
-				if(val.contains("x-www-form-urlencoded")) return "form";
-				if(val.contains("vnd.openxmlformats-officedocument.wordprocessingml.document")) return "docx";
-				if(val.contains("msword")) return "doc";
-				if(val.contains("pdf")) return "pdf";
-				if(val.contains("html")) return "html";
-				if(val.contains("plain")) return "txt";
-				if(val.contains("javascript")) return "js";
-				if(val.contains("css")) return "css";
-				if(val.contains("csv")) return "csv";
-				if(val.contains("jpeg")) return "jpeg";
-				if(val.contains("png")) return "png";
+				if(val.contains("json") || val.contains("problem+json")) return "JSON";
+				if(val.contains("xml")) return "XML";
+				if(val.contains("octet-stream")) return "STREAM";
+				if(val.contains("vnd.openxmlformats-officedocument.spreadsheetml.sheet")) return "XLSX";
+				if(val.contains("vnd.ms-excel")) return "XLS";
+				if(val.contains("zip")) return "ZIP";
+				if(val.contains("gzip")) return "GZIP";
+				if(val.contains("x-www-form-urlencoded")) return "FORM";
+				if(val.contains("vnd.openxmlformats-officedocument.wordprocessingml.document")) return "DOCX";
+				if(val.contains("msword")) return "DOC";
+				if(val.contains("pdf")) return "PDF";
+				if(val.contains("html")) return "HTML";
+				if(val.contains("plain")) return "TXT";
+				if(val.contains("javascript")) return "JS";
+				if(val.contains("css")) return "CSS";
+				if(val.contains("csv")) return "CSV";
+				if(val.contains("jpeg")) return "JPEG";
+				if(val.contains("png")) return "PNG";
 				return val;
-			} catch (Exception e) { /* ignore it */ }
+			} catch (Exception e) { 
+				log.error("Utils.contentTypeExtract: error while extracting content type from '{}'", contentType, e);
+			}
 		}
 		return contentType;
 	}

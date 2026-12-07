@@ -1,15 +1,12 @@
 package org.usf.inspect.server.config;
 
 import static java.util.Collections.emptyList;
-import static java.util.Objects.isNull;
 import static java.util.Objects.nonNull;
 import static org.springframework.security.authentication.UsernamePasswordAuthenticationToken.authenticated;
-import static org.usf.inspect.Assertions.assertIdentifier;
 
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.EmptyResultDataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.authentication.AuthenticationProvider;
@@ -17,22 +14,22 @@ import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.AuthenticationException;
-import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.stereotype.Component;
-import org.usf.inspect.core.TraceableStage;
 
 import lombok.RequiredArgsConstructor;
 
-@Component
+/**
+ * 
+ * @author u$f
+ *
+ */
 @RequiredArgsConstructor
-@Slf4j
-public class NamespaceAuthenticationCacheProvider implements AuthenticationProvider {
+public final class NamespaceAuthenticationCacheProvider implements AuthenticationProvider {
 
     private final JdbcTemplate template;
-    private final PasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
-	private final Map<String, String> cache = new ConcurrentHashMap<String, String>();
-	private final Map<String, Object> locks = new ConcurrentHashMap<String, Object>();
+    private final PasswordEncoder passwordEncoder;
+    
+    private final Map<String, String> cache = new ConcurrentHashMap<>(); //TODO use Caffeine cache with TTL and max size
 
     @Override
     public boolean supports(Class<?> authentication) {
@@ -40,50 +37,27 @@ public class NamespaceAuthenticationCacheProvider implements AuthenticationProvi
     }
 
     @Override
-    @TraceableStage
     public Authentication authenticate(Authentication authentication) throws AuthenticationException {
-        var namespace = authentication.getName();
-        var token = nonNull(authentication.getCredentials()) ? authentication.getCredentials().toString() : null;
-        synchronized (lockFor(namespace)) {
-            var expected = cache.computeIfAbsent(namespace, k->{
-            	try {
-            		return getEncryptedToken(namespace);
-            	}
-                catch (EmptyResultDataAccessException e) {
-                    throw new BadCredentialsException("Namespace not found: " + namespace);
+        var nmsp = authentication.getName();
+        if (nonNull(nmsp) && nmsp.matches("^[a-zA-Z0-9_-]{6,32}$")) {
+    		var crdn = nonNull(authentication.getCredentials()) ? authentication.getCredentials().toString() : null;
+            if(nonNull(crdn) && !crdn.isBlank()) {
+                var expc = cache.computeIfAbsent(nmsp, this::lookupEncryptedToken);
+                if(nonNull(expc) && passwordEncoder.matches(crdn, expc)) {
+                	return authenticated(nmsp, null, emptyList());
                 }
-            });
-            if ((isNull(token) && nonNull(expected)) || !passwordEncoder.matches(token, expected)) {
-            	log.warn("Invalid token for namespace: " + namespace);
-                throw new BadCredentialsException("Invalid token for namespace: " + namespace);
-            }
-            return authenticated(namespace, null, emptyList());
-		}
-    }
-
-    public String getEncryptedToken(String namespace) {
-    	if(!namespace.isEmpty()) {
-    		assertIdentifier(namespace, "namespace");
-    	}
-        return template.queryForObject("SELECT va_nam, va_enc_tkn FROM e_nsp_ins WHERE va_nam=?",
-            (rs, idx)-> rs.getString("va_enc_tkn"), namespace);
-    }
-
-    public String saveNamespace(String namespace, String token) {
-    	if(!namespace.isEmpty()) {
-    		assertIdentifier(namespace, "namespace");
-    	}
-		var encryptedToken = nonNull(token) ? passwordEncoder.encode(token) : null;
-        template.update("INSERT INTO e_nsp_ins(va_nam, va_enc_tkn) VALUES(?, ?)", namespace, encryptedToken);
-        return encryptedToken;
-    }
-    
-    Object lockFor(String namespace){
-    	return locks.computeIfAbsent(namespace, v->{
-    		if(locks.size() <= 20) {
-    			return new Object();
     		}
-    		throw new IllegalStateException("too many namespaces");
-    	});
+        }
+        throw new BadCredentialsException("invalid authentication for namespace: " + nmsp);
+    }
+
+    String lookupEncryptedToken(String namespace) {
+    	try {
+    		return template.queryForObject("SELECT va_enc_tkn FROM e_nsp_ins WHERE va_nam=?",
+    				(rs, idx)-> rs.getString("va_enc_tkn"), namespace);
+    	}
+        catch (EmptyResultDataAccessException e) {
+            return null;
+        }
     }
 }

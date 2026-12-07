@@ -1,17 +1,26 @@
 package org.usf.inspect.server.config;
 
+import static org.springframework.security.config.Customizer.withDefaults;
+
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.authentication.ProviderManager;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.annotation.web.configurers.HeadersConfigurer.FrameOptionsConfig;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 
-import static org.springframework.security.config.Customizer.withDefaults;
-
+/**
+ * 
+ * @author u$f
+ *
+ */
 @Configuration
 @EnableWebSecurity
 public class SecurityConfig {
@@ -19,12 +28,14 @@ public class SecurityConfig {
     @Bean
     @Order(1)
     @ConditionalOnProperty(name = "spring.security.enabled", havingValue = "true")
-    public SecurityFilterChain basicSecurityFilterChain(HttpSecurity http, NamespaceAuthenticationCacheProvider provider) throws Exception {
+    public SecurityFilterChain basicSecurityFilterChain(HttpSecurity http, JdbcTemplate jdbc) {
+    	 var provider = new NamespaceAuthenticationCacheProvider(jdbc, passwordEncoder()); 
+	    var manager = new ProviderManager(provider); 
     	return http
     			.csrf(AbstractHttpConfigurer::disable)
     			.cors(withDefaults())
     			.securityMatcher("/v5/trace/**")
-    			.authenticationProvider(provider)
+    			.authenticationManager(manager)
     			.httpBasic(withDefaults())
     			.authorizeHttpRequests(auth -> auth.anyRequest().authenticated())
     			.build();
@@ -33,7 +44,7 @@ public class SecurityConfig {
 	@Bean
     @Order(2)
 	@ConditionalOnProperty(name = "spring.security.enabled", havingValue = "true")
-	SecurityFilterChain jwtSecurityFilterChain(HttpSecurity http) throws Exception {
+	SecurityFilterChain jwtSecurityFilterChain(HttpSecurity http)  {
 		return http
 				.csrf(AbstractHttpConfigurer::disable)
 				.cors(withDefaults())
@@ -47,11 +58,16 @@ public class SecurityConfig {
 	
 	@Bean
 	@ConditionalOnProperty(name = "spring.security.enabled", havingValue = "false", matchIfMissing = true)
-	public SecurityFilterChain noSecurityFilterChain(HttpSecurity http) throws Exception {
+	public SecurityFilterChain noSecurityFilterChain(HttpSecurity http)  {
 	    return http
 	    		.csrf(AbstractHttpConfigurer::disable)
 	    		.headers(headers -> headers.frameOptions(FrameOptionsConfig::sameOrigin)) //H2 frames
 	    		.authorizeHttpRequests(auth -> auth.anyRequest().permitAll())
 				.build();
+	}
+
+	@Bean
+	public PasswordEncoder passwordEncoder() {
+		return new BCryptPasswordEncoder();
 	}
 }

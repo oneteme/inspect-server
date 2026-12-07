@@ -65,7 +65,7 @@ inspect:
         #retention-max-age: 10d #default=30d, maximum age of traces in days
   application:
     name: ${spring.application.name} 
-    namespace: jarvis
+    namespace: JARVIS
     version: 0.0.1
   server:
     scheduling:

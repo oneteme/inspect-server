@@ -333,8 +333,8 @@ VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""", signals, TraceDao::restRequestSignalSe
     @Transactional(rollbackFor = Throwable.class)
     public void saveRestRequests(List<Pair<HttpRequestSignal, HttpRequestUpdate>> requests) {
     	batchUpdateWithRetry("""
-insert into e_rst_rqt(id_rst_rqt,cd_prn_ses,cd_ins,va_mth,va_pcl,va_hst,cd_prt,va_pth,va_qry,va_ath_sch,va_o_sze,va_o_cnt_enc,va_thr,va_usr,dh_str,dh_end,va_cnt_typ,cd_stt,va_i_sze,va_i_cnt_enc,va_bdy_cnt,va_lnk)
-values(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""", requests, (ps, pr) -> {
+INSERT INTO e_rst_rqt(id_rst_rqt,cd_prn_ses,cd_ins,va_mth,va_pcl,va_hst,cd_prt,va_pth,va_qry,va_ath_sch,va_o_sze,va_o_cnt_enc,va_thr,va_usr,dh_str,dh_end,va_cnt_typ,cd_stt,va_i_sze,va_i_cnt_enc,va_bdy_cnt,va_lnk)
+VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""", requests, (ps, pr) -> {
             var sgn = pr.signal();
             var upd = pr.update();
             var idx = restRequestSignalSetter(ps, sgn);
@@ -766,10 +766,10 @@ VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""", requests, (ps, pair) -> {
 	        for (var batch : result) {
 	            for (var updatedRows : batch) {
 	                if(updatedRows == 0) {
-	                    log.warn("TraceDao.batchUpdateWithRetry: Record {} was not updated, sql={}", records.get(idx), sql);
+	                    log.warn("TraceDao.batchUpdateWithRetry: No rows updated for record {}, sql={}", records.get(idx), sql);
 	                }
 	                else if(updatedRows > 1) {
-	                    log.warn("TraceDao.batchUpdateWithRetry: Record {} was updated {} times, sql={}", records.get(idx), updatedRows, sql);
+	                    log.warn("TraceDao.batchUpdateWithRetry: More than one row updated ({}) for record {}, sql={}", updatedRows, records.get(idx), sql);
 	                }
 	                idx++;
 	            }
@@ -785,7 +785,7 @@ VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""", requests, (ps, pair) -> {
 		Savepoint sp = null;
 		if(supportsSavePoints) {
 			try {
-				sp = cnx.setSavepoint();
+				sp = cnx.setSavepoint(); //preserve previous state of the transaction, in case of DuplicateKeyException, we can rollback to this savepoint and retry as single updates
 			}
 			catch (SQLException e) {
 				log.warn("Failed to create savepoint before batch update", e);
@@ -804,19 +804,19 @@ VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""", requests, (ps, pair) -> {
             return results;
 		} catch (DuplicateKeyException e) { //SQLState 23505
 			if(nonNull(sp)) {
-				log.warn("Batch update failed with DuplicateKeyException, retrying as single updates for batch", e);
-				try {
+				log.error("TraceDao.batchUpdateWithRetry: Batch update failed with DuplicateKeyException, retrying updates {} rows individually", records.size(), e);
+				try {  //rollback to savepoint, as pg does not allow to continue after DuplicateKeyException in the same transaction
+					log.info("Rolling back to savepoint before retrying as single updates for batch");
 					cnx.rollback(sp);
-                    log.warn("Rolling back to savepoint after batch update failure");
 				} catch (SQLException e1) {
 					throw new IllegalStateException("Failed to rollback after batch update failure", e1);
 				}
 				var rows = retryAsSingles(sql, records, pss, cnx);
-		        log.warn("Batch update failed with DuplicateKeyException, retried as single updates for batch, total rows updated: {}", rows);
+		        log.info("Retrying updates {} rows individually completed", records.size());
                 return new int[][] { rows };
             }
 			else {
-				log.warn("Batch update failed with DuplicateKeyException, but no active savepoint available to retry as single updates", e);
+				log.warn("TraceDao.batchUpdateWithRetry: Batch update failed with DuplicateKeyException, but no active savepoint available to retry as single updates", e);
 				throw e;
 			}
 		} finally {
