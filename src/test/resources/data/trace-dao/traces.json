@@ -73,7 +73,7 @@
       "va_nam": "updated",
       "va_usr": "bob",
       "va_cch_ctr": "no-cache",
-      "va_cnt_typ": "json",
+      "va_cnt_typ": "JSON",
       "cd_stt": 200,
       "va_o_sze": 256,
       "va_o_cnt_enc": "identity",
@@ -291,7 +291,7 @@
     },
     "updateRow": {
       "dh_end": "2026-01-15T10:00:05Z",
-      "va_cnt_typ": "json",
+      "va_cnt_typ": "JSON",
       "cd_stt": 200,
       "va_i_sze": 512,
       "va_i_cnt_enc": "identity",
