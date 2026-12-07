@@ -133,7 +133,7 @@ public interface RestSessionCatalog extends SessionCatalog {
 				.when(Predicate.like("CFNetwork%"), "iOS")
 				.orElse("Autre");
 	}
-	
+
 	@Bind(VA_CCH_CTR)
 	@Expose(identity = "cache_control")
 	ViewColumn cacheControl();
