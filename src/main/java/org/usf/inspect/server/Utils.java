@@ -66,7 +66,7 @@ public final class Utils {
 	public static String userAgentExtract(String userAgent) {
 		if (userAgent == null) return null;
 		try {
-			// les bots embarquent souvent "Chrome" : ils sont conservés bruts pour ne pas être normalisés en navigateur
+			// pour voir bots -> ils utilisent souvent "Chrome", là ils sont conservés bruts (pas normalisés en navigateur)
 			if (BOT_USER_AGENT.matcher(userAgent).find()) {
 				return userAgent;
 			}
