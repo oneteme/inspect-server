@@ -50,7 +50,7 @@ import lombok.extern.slf4j.Slf4j;
 @RestController
 @RequiredArgsConstructor
 @CrossOrigin(exposedHeaders = TRACE_RETRY_HEADER)
-@RequestMapping(value = "/v5/trace", produces = APPLICATION_JSON_VALUE)
+@RequestMapping(value = "/v5/trace", produces = APPLICATION_JSON_VALUE) //rename to api/v5/trace
 public class TraceController {
 
 	private final TraceService service;

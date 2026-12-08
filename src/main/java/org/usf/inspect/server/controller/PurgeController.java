@@ -12,7 +12,7 @@ import lombok.extern.slf4j.Slf4j;
 
 @Slf4j
 @RestController
-@RequestMapping(value = "purge", produces = APPLICATION_JSON_VALUE)
+@RequestMapping(value = "purge", produces = APPLICATION_JSON_VALUE) //TODO move to api/v1/manage/purge
 @RequiredArgsConstructor
 public class PurgeController {
     private final PurgeService purgeService;
