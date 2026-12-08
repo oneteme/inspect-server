@@ -7,6 +7,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 import org.usf.inspect.DatabaseRequestStage;
 import org.usf.inspect.DirectoryRequestStage;
 import org.usf.inspect.ExceptionTrace;
@@ -818,14 +819,21 @@ public class RequestController {
             view = SESSION_EVENT_ROW_MAPPER,
             select = "id,name,start,end,location,session_event.type:type,session_event.start:session_start,session_event.value:value,session_event.location:event_location,session_event.scope:scope,session_event.sessionId",
             join = "session_event",
-            order = "main_session.start,session_event.start", ignore = "date")
+            order = "main_session.start,session_event.start", ignore = {"date", "end"})
     public Collection<SessionEventDto> getUserActionsByInstance(
             MvcRequest mvc,
             @PathVariable(name = "instanceId") UUID instanceId,
-            @RequestParam(name = "date") @Validate(Condition.INSTANT) Instant date
+            @RequestParam(name = "date") @Validate(Condition.INSTANT) Instant date,
+            @RequestParam(name = "end", required = false) @Validate(Condition.INSTANT) Instant end
     ) {
+        if (end != null && !date.isBefore(end)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La date de debut doit preceder la date de fin");
+        }
         var store = mvc.getStore().unwrap(InspectStore.class);
         mvc.getComposer().criteria(store.mainSession().instanceEnv().eq(instanceId).and(store.sessionEvent().start().ge(date)).and(store.mainSession().name().ne("<startup>")));
+        if (end != null) {
+            mvc.getComposer().criteria(store.sessionEvent().start().lt(end));
+        }
         return store.execute(mvc.getComposer().compose(store), RequestController::mapSessionEventRows);
     }
 
