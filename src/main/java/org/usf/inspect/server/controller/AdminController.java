@@ -1,6 +1,6 @@
 package org.usf.inspect.server.controller;
 
-import static java.util.Objects.nonNull;
+import static java.util.Objects.isNull;
 import static org.springframework.http.HttpStatus.CONFLICT;
 import static org.springframework.http.MediaType.APPLICATION_JSON_VALUE;
 import static org.springframework.http.ResponseEntity.badRequest;
@@ -38,22 +38,19 @@ public class AdminController {
 
     @PostMapping("namespace/{namespace:[\\w\\-]+}") //TODO no need to post an object, just a password string in the body
     public ResponseEntity<Object> addNamespace(@PathVariable String namespace, @RequestBody NamespaceDto nsp) {
-        if(nonNull(nsp) && nonNull(nsp.password()) && !nsp.password().isBlank()) { 
-    		try {
-            	return dao.saveNamespace(namespace, passwordEncoder.encode(nsp.password()))
-            			? ok().body(true) //TODO return namespace as  ResponseEntity<String> 
-            			: status(CONFLICT).body(Map.of(  //TODO return message as  ResponseEntity<String> 
-            					"error", "NAMESPACE_INVALID",
-                    			"message", "Namespace invalide: " + namespace));
-    		}
-    		catch (Exception e) {
-				return internalServerError().body(Map.of(  //TODO return namespace as  ResponseEntity<String> 
-						"error", "internal_error",
-						"message", "Internal server error: " + e.getMessage()));
-			}
+        if(isNull(nsp) || isNull(nsp.password()) || nsp.password().isBlank()) {
+        	return badRequest().body(Map.of( //TODO return namespace as  ResponseEntity<String> 
+        			"error", "invalid_request", "message", "bad request: namespace or password is invalid"));
 		}
-		return badRequest().body(Map.of( //TODO return namespace as  ResponseEntity<String> 
-				"error", "invalid_request",
-				"message", "bad request: namespace or password is invalid"));
+		try {
+        	return dao.saveNamespace(namespace, passwordEncoder.encode(nsp.password()))
+        			? ok().body(true) //TODO return namespace as  ResponseEntity<String> 
+        			: status(CONFLICT).body(Map.of( //TODO return message as  ResponseEntity<String> 
+        					"error", "NAMESPACE_INVALID", "message", "Namespace invalide: " + namespace));
+		}
+		catch (Exception e) {
+			return internalServerError().body(Map.of( //TODO return namespace as  ResponseEntity<String> 
+					"error", "internal_error", "message", "Internal server error: " + e.getMessage()));
+		}
     }
 }
