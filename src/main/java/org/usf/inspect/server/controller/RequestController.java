@@ -830,7 +830,7 @@ public class RequestController {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La date de debut doit preceder la date de fin");
         }
         var store = mvc.getStore().unwrap(InspectStore.class);
-        mvc.getComposer().criteria(store.mainSession().instanceEnv().eq(instanceId).and(store.sessionEvent().start().ge(date)).and(store.mainSession().name().ne("<startup>")));
+        mvc.getComposer().criteria(store.mainSession().instanceEnv().eq(instanceId).and(store.sessionEvent().start().ge(date)));
         if (end != null) {
             mvc.getComposer().criteria(store.sessionEvent().start().lt(end));
         }
