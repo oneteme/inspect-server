@@ -142,7 +142,7 @@ public class RequestController {
     @QueryExtension(select = REJECT, overrideView = false)
     @QueryTemplate(dataset = "log_entry",
             view = LOG_ENTRY_ROW_MAPPER,
-            select = "start,log_message,stacktrace",
+            select = "start,log_message,stacktrace,errType",
             order = "start.desc")
     public Collection<ReportEvent> fetchLogEntriesByInstance(
             MvcRequest mvc,
