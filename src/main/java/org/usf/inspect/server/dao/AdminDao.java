@@ -1,24 +1,26 @@
 package org.usf.inspect.server.dao;
 
-import lombok.RequiredArgsConstructor;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
-@RequiredArgsConstructor
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+
+@Slf4j
 @Repository
+@RequiredArgsConstructor
 public class AdminDao {
+	
     private final JdbcTemplate template;
 
-    public boolean existNamespace(String namespace) {
-        Integer count = template.queryForObject(
-                "SELECT COUNT(*) FROM e_nsp_ins WHERE va_nam = ?",
-                Integer.class,
-                namespace
-        );
-        return count > 0;
-    }
-
-    public void saveNamespace(String namespace, String token) {
-        template.update("INSERT INTO e_nsp_ins(va_nam, va_enc_tkn) VALUES(?, ?)", namespace, token);
+    public boolean saveNamespace(String namespace, String encryptedToken) {
+    	try {
+    		return template.update("INSERT INTO e_nsp_ins(va_nam, va_enc_tkn) VALUES(?, ?)", namespace, encryptedToken) == 1;
+    	}
+    	catch (DataIntegrityViolationException e) {
+    		log.error("Failed to save namespace: " + namespace, e);
+    	}
+    	return false;
     }
 }

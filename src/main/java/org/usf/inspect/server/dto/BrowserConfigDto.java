@@ -1,10 +1,11 @@
 package org.usf.inspect.server.dto;
 
+import java.util.UUID;
+
+import org.usf.inspect.EventTrace;
+
 import lombok.Getter;
 import lombok.Setter;
-import org.usf.inspect.core.EventTrace;
-
-import java.util.UUID;
 
 @Getter
 @Setter
@@ -17,6 +18,5 @@ public class BrowserConfigDto implements EventTrace {
     private String windowZoomLevel;
     private String userLanguage;
     private String userTheme;
-   // private String navigationReferrer;
-    private UUID sessionId;
+    private UUID instanceId;
 }

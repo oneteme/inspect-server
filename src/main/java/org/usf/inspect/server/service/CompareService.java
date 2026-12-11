@@ -2,6 +2,7 @@ package org.usf.inspect.server.service;
 
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+import org.usf.inspect.ExceptionTrace;
 import org.usf.inspect.server.erm.*;
 import org.usf.inspect.server.model.wrapper.RestRequestWrapper;
 import org.usf.inspect.server.model.wrapper.RestSessionWrapper;
@@ -21,17 +22,23 @@ public class CompareService {
 
     public Map<String, Object> getComparedSession(UUID id) {
         var request = getRestRequestById(id);
+        var exceptions = getExceptionTraceById(id);
         var result = new HashMap<String, Object>();
         if (request != null) {
             var name = getApiNameById(id);
             if (name != null) {
                 request.setName(name);
             }
+            var requestExceptions = exceptions.get("request");
+            if (!requestExceptions.isEmpty()) {
+                request.setException(requestExceptions.get(0));
+            }
             result.put("request", request);
         }
         var session = getRestSessionById(id);
         if (session != null) {
-            result.put("session", getRestSessionById(id));
+            session.setExceptions(exceptions.get("session"));
+            result.put("session", session);
         }
 
         if(result.isEmpty()) {
@@ -68,6 +75,29 @@ public class CompareService {
                 .joins(mainSession.restRequest().getJoins())
                 .criterias(restRequest.id().eq(id));
         return store.execute(v.compose(store), rs -> rs.next() ? rs.getString("name") : null);
+    }
+
+    private Map<String, List<ExceptionTrace>> getExceptionTraceById(UUID id){
+        InspectStore store = StoreManager.getInstance().getStore(InspectStore.class);
+        ExceptionCatalog exception = store.exception();
+        var v = new QueryComposer()
+                .columns(exception.errType(), exception.errMsg(), exception.traceType())
+                .criterias(exception.parent().eq(id));
+        return store.execute(v.compose(store), rs -> {
+            var exceptions = new HashMap<String, List<ExceptionTrace>>();
+            exceptions.put("session", new ArrayList<>());
+            exceptions.put("request", new ArrayList<>());
+            while (rs.next()) {
+                var exceptionTrace = new ExceptionTrace(rs.getString("errType"), rs.getString("errMsg"), null, null);
+                int traceType = rs.getInt("traceType");
+                if (traceType == 2) {
+                    exceptions.get("session").add(exceptionTrace);
+                } else if (traceType == 10) {
+                    exceptions.get("request").add(exceptionTrace);
+                }
+            }
+            return exceptions;
+        });
     }
 
     private RestSessionWrapper getRestSessionById(UUID id) {
@@ -128,7 +158,6 @@ public class CompareService {
         InspectStore store = StoreManager.getInstance().getStore(InspectStore.class);
         RestRequestCatalog restRequest = store.restRequest();
         InstanceCatalog instance = store.instance();
-        ExceptionCatalog exception = store.exception();
         var v = new QueryComposer()
                 .columns(restRequest.id(), restRequest.protocol(), restRequest.auth(), restRequest.host(),
                         restRequest.port(), restRequest.path(), restRequest.query(), restRequest.method(), restRequest.status(),
@@ -168,7 +197,6 @@ public class CompareService {
                 request.setEnvironment(rs.getString("environement"));
                 request.setVersion(rs.getString("version"));
                 request.setUser(rs.getString("user"));
-                request.setException(getExceptionInfoIfNotNull(rs.getString("errType"), rs.getString("errMsg"), null));
 
                 if(rs.next()) {
                     log.warn("multiple rest request error found for id: {}", id);

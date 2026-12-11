@@ -1,31 +1,34 @@
 package org.usf.inspect.server.erm;
 
-import static org.usf.inspect.server.config.constant.FieldConstant.CD_INS;
-import static org.usf.inspect.server.config.constant.FieldConstant.CD_PRN_SES;
-import static org.usf.inspect.server.config.constant.FieldConstant.DH_STR;
-import static org.usf.inspect.server.config.constant.FieldConstant.VA_LVL;
-import static org.usf.inspect.server.config.constant.FieldConstant.VA_MSG;
-import static org.usf.inspect.server.config.constant.FieldConstant.VA_STK;
+import static org.usf.inspect.server.config.constant.FieldConstant.*;
 import static org.usf.jquery.core.JDBCType.UUID;
+import static org.usf.jquery.core.Join.innerJoin;
+import static org.usf.jquery.core.Join.leftJoin;
+import static org.usf.jquery.core.JoinGroup.joins;
 
+import org.usf.jquery.core.JoinGroup;
 import org.usf.jquery.core.ViewColumn;
 import org.usf.jquery.mvc.Bind;
 import org.usf.jquery.mvc.DatasetCatalog;
 import org.usf.jquery.mvc.Expose;
 import org.usf.jquery.mvc.Typed;
+import static org.usf.jquery.core.Predicate.isNotNull;
+import org.usf.jquery.core.Column;
 
 public interface LogEntryCatalog extends DatasetCatalog<InspectStore> {
-	
-	@Bind(VA_LVL)
-	@Expose(identity = "log_level")
-	ViewColumn logLevel();
-	
+
 	@Bind(VA_MSG)
 	@Expose(identity = "log_message")
 	ViewColumn logMessage();
 	
 	@Bind(VA_STK)
 	ViewColumn stacktrace();
+
+	@Bind(VA_THR)
+	ViewColumn thread();
+
+	@Bind(VA_ACT)
+	ViewColumn action();
 	
 	@Bind(DH_STR)
 	ViewColumn start();
@@ -38,4 +41,22 @@ public interface LogEntryCatalog extends DatasetCatalog<InspectStore> {
 	@Expose(identity = "instance_env")
 	@Typed(UUID)
 	ViewColumn instanceEnv();
+
+
+	@Expose(identity = "has_stack")
+	default Column hasStack() {
+		return stacktrace().toCase().when(isNotNull(), true).orElse(false);
+	}
+
+	default JoinGroup instance() {
+		var instance = getStore().instance();
+		return joins(innerJoin(instance.getView(), instanceEnv().eq(instance.id())));
+	}
+
+	default JoinGroup left_instance() {
+		var instance = getStore().instance();
+		return joins(leftJoin(instance.getView(), instanceEnv().eq(instance.id())));
+	}
+
+
 }

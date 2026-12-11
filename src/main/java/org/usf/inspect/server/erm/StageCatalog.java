@@ -24,11 +24,14 @@ public interface StageCatalog extends DatasetCatalog<InspectStore> {
     @Bind(CD_ORD)
     ViewColumn order();
 
+    @Bind(VA_PLD)
+    ViewColumn payload();
+
     ViewColumn parent();
 
     default JoinGroup exception() {
         var exception = getStore().exception();
-        return joins(leftJoin(exception.getView(), parent().eq(exception.parent()), order().eq(exception.order())));
+        return joins(leftJoin(exception.getView(), parent().eq(exception.parent()), order().eq(exception.offset())));
     }
 
     default Column elapsedTime() {

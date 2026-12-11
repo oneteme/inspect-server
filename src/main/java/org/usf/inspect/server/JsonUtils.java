@@ -1,75 +1,52 @@
 package org.usf.inspect.server;
 
 import static java.util.Objects.nonNull;
-import static org.springframework.http.converter.json.Jackson2ObjectMapperBuilder.json;
-import static org.usf.inspect.core.InspectConfiguration.coreModule;
+import static org.usf.inspect.InspectCoreModule.jsonMapperBuilder;
 
-import org.usf.inspect.core.Retention;
-import org.usf.inspect.core.SessionEvent;
+import org.usf.inspect.Retention;
 import org.usf.inspect.server.dto.BrowserConfigDto;
 import org.usf.inspect.server.model.InstanceEnvironmentUpdate;
 import org.usf.inspect.server.model.TraceBatch;
 import org.usf.inspect.server.model.wrapper.MainSessionWrapper;
 import org.usf.inspect.server.model.wrapper.RestSessionWrapper;
 
-import com.fasterxml.jackson.annotation.JsonInclude;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.MapperFeature;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.jsontype.NamedType;
-import com.fasterxml.jackson.databind.module.SimpleModule;
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
-import com.fasterxml.jackson.module.paramnames.ParameterNamesModule;
-
 import lombok.NoArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
+import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.MapperFeature;
+import tools.jackson.databind.cfg.DateTimeFeature;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.jsontype.NamedType;
+import tools.jackson.databind.module.SimpleModule;
 
-@Slf4j
 @NoArgsConstructor(access = lombok.AccessLevel.PRIVATE)
 public final class JsonUtils {
 	
-	public static final ObjectMapper defaultMapper;
+	public static final JsonMapper defaultMapper;
     
 	public static <T> T fromJson(String json, Class<T> valueType) {
-        if(nonNull(json)) {
-            try {
-                return defaultMapper.readValue(json, valueType);
-            } catch (JsonProcessingException e) {
-                log.warn("error while reading value " + valueType, e);
-            }
-		}
-        return null;
+        return nonNull(json) ? defaultMapper.readValue(json, valueType) : null;
     }
 
     public static String toJson(Object object) {
-        if(nonNull(object)) {
-            try {
-                return defaultMapper.writeValueAsString(object);
-            } catch (JsonProcessingException e) {
-                log.warn("error while writing value as string", e);
-            }
-        }
-        return null;
+        return nonNull(object) ? defaultMapper.writeValueAsString(object) : null;
     }
     
 	static {
-		var mapper = json()
-				.modules(new JavaTimeModule(), new ParameterNamesModule(), coreModule().registerSubtypes(
-						new NamedType(TraceBatch.class, "inst-trc"), 
-						new NamedType(InstanceEnvironmentUpdate.class, "inst-updt"),
-						new NamedType(BrowserConfigDto.class, "400")))
-				.build()
-			    .setSerializationInclusion(JsonInclude.Include.NON_EMPTY); // !null & !empty
-		mapper.configure(MapperFeature.USE_BASE_TYPE_AS_DEFAULT_IMPL, true);
-		// Deprecated(since = "v1.1", forRemoval = true)
-		mapper.registerSubtypes(
-				new NamedType(MainSessionWrapper.class, "main"),
-				new NamedType(RestSessionWrapper.class, "rest"));
-		//Deprecated(since = "v1.2", forRemoval = true)
-		SimpleModule retentionModule = new SimpleModule();
-		retentionModule.addDeserializer(Retention.class, new RetentionConfigDeserializer());
-		mapper.registerModule(retentionModule);//register RetentionConfigDeserializer
+		var serverModule = new SimpleModule()
+				//TODO: backward compatibility with old versions of inspect-server, remove in future versions
+				.addDeserializer(Retention.class, new RetentionConfigDeserializer())
+				.registerSubtypes(
+						new NamedType(MainSessionWrapper.class, "main"), //TODO remove this, we don't serialize MainSessionWrapper anymore
+						new NamedType(RestSessionWrapper.class, "rest"), //TODO remove this, we don't serialize MainSessionWrapper anymore
+						new NamedType(TraceBatch.class, "inst-trc"), //TODO: unnecessary, we don't serialize TraceBatch 
+						new NamedType(InstanceEnvironmentUpdate.class, "inst-updt"), //TODO: unnecessary, we don't serialize InstanceEnvironmentUpdate
+						new NamedType(BrowserConfigDto.class, "400"));
 
-		defaultMapper = mapper;
+		defaultMapper = jsonMapperBuilder() //use same builder as core
+				.addModules(serverModule)
+				.enable(MapperFeature.USE_BASE_TYPE_AS_DEFAULT_IMPL) //use base type as default implementation for abstract types (default: false)
+				.enable(DateTimeFeature.WRITE_DATES_AS_TIMESTAMPS) //Write dates as timestamps (default: false)
+				.disable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES) // skip null for primitive types, e.g. int, long, boolean, etc. (default: true)
+				.build(); 
 	}
 }

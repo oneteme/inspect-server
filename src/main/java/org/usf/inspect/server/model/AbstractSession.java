@@ -1,8 +1,9 @@
 package org.usf.inspect.server.model;
 
+import org.usf.inspect.EventTrace;
+
 import lombok.Getter;
 import lombok.Setter;
-import org.usf.inspect.core.EventTrace;
 
 /**
  * 
@@ -14,6 +15,7 @@ import org.usf.inspect.core.EventTrace;
 public abstract class AbstractSession implements EventTrace {
 
 	private int requestsMask;
+	private Long asyncDuration; //ms
 
 	AbstractSession() {
 	}

@@ -1,25 +1,16 @@
 package org.usf.inspect.server.dao;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.stereotype.Repository;
-import org.springframework.transaction.annotation.Transactional;
-import org.usf.inspect.core.*;
-import org.usf.inspect.server.InspectApplication;
-import org.usf.inspect.server.erm.InspectStore;
-import org.usf.inspect.server.erm.InstanceCatalog;
-import org.usf.inspect.core.TraceType;
-import org.usf.jquery.core.Column;
-import org.usf.jquery.core.Order;
-import org.usf.jquery.mvc.StoreManager;
+import static java.time.Duration.ofDays;
+import static java.util.Arrays.stream;
+import static java.util.Objects.nonNull;
+import static org.usf.inspect.server.JsonUtils.fromJson;
+import static org.usf.jquery.core.Column.rank;
+import static org.usf.jquery.mvc.StoreManager.getInstance;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.Duration;
-import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -27,21 +18,19 @@ import java.util.List;
 import java.util.UUID;
 import java.util.stream.Stream;
 
-import static java.sql.Types.OTHER;
-import static java.time.Duration.ofDays;
-import static java.util.Arrays.stream;
-import static java.util.Objects.nonNull;
-import static org.usf.inspect.core.SessionMask.*;
-import static org.usf.inspect.core.SessionContextManager.emitError;
-import static org.usf.inspect.server.JsonUtils.fromJson;
-import static org.usf.inspect.server.JsonUtils.toJson;
-import static org.usf.jquery.core.Column.ctimestamp;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import org.usf.jquery.core.QueryComposer;
-
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import org.springframework.stereotype.Repository;
+import org.usf.inspect.InspectCollectorProperties;
+import org.usf.inspect.InstanceType;
+import org.usf.inspect.Retention;
+import org.usf.inspect.TraceType;
+import org.usf.inspect.server.erm.InspectStore;
+import org.usf.jquery.core.QueryComposer;
+
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 
 @Slf4j
 @Repository
@@ -49,68 +38,39 @@ import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 public class PurgeDao {
 
     private static final Duration DEFAULT_RETENTION = ofDays(30);
-   // InspectApplication app = InspectApplication.defaultInstance;
 
     private static final Retention DEFAULT_RETENTION_CONFIG = new Retention(DEFAULT_RETENTION, DEFAULT_RETENTION);
     private final NamedParameterJdbcTemplate namedTemplate;
 
-    private final ObjectMapper mapper;
     private final JdbcTemplate template;
-    public record PurgeScope(
-            InstanceType type,
-            String app,
-            String namespace,
-            Retention retention
-    ) {}
-
-
-
-    public List<PurgeScope> selectInstances() {
-        InspectStore store = StoreManager.getInstance()
-                .getStore(InspectStore.class);
-
-        InstanceCatalog instance = store.instance();
-
+    
+    public List<PurgeScope> selectLastApplicationInstances() {
+        var str = getInstance().getStore(InspectStore.class);
+        var ins = str.instance();
         var query = new QueryComposer()
-                .columns(
-                        instance.type(),
-                        instance.appName(),
-                        instance.namespace(),
-                        instance.configuration()
-                )
-                .criterias(
-                        Column.rank().over(
-                                new Column[]{
-                                        instance.namespace(),
-                                        instance.appName(),
-                                        instance.type()
-                                },
-                                new Order[]{
-                                        instance.start().desc()
-                                }
-                        ).eq(1)
-                );
-
-        return store.execute(
-                query.compose(store),
-                this::mapScopes
-        );
+        		.columns(
+                        ins.type(),
+                        ins.appName(),
+                        ins.namespace(),
+                        ins.configuration())
+                .criterias(rank().over(ins.lastApplicationInstance()).eq(1));
+        return str.execute(query.compose(str), this::mapScopes);
     }
 
     public List<UUID> selectInstanceIds(Timestamp before, String nsp, String app, InstanceType type) {
         var args = new ArrayList<>(3);
         args.add(before);
-        args.add(type.name());
+        args.add(type.name()); //FIXEME (@Tasnim) nsp & app should be not null
         return template.queryForList("SELECT id_ins FROM e_env_ins WHERE dh_str<? AND dh_end IS NULL AND va_typ = ?" +
                 " AND cd_nsp" + (nonNull(nsp) && args.add(nsp) ? "=?" : " IS NULL") +
                 " AND va_app" + (nonNull(app) && args.add(app) ? "=?" : " IS NULL"), UUID.class, args.toArray());
     }
 
 
-    public int purgeAbandonedInstances(String namespace, String app, Timestamp dateLimit) {
+    public int purgeInactiveInstances(String namespace, String app, Timestamp dateLimit) {//inactive
         return template.update("""
         DELETE FROM e_env_ins
-        WHERE id_ins IN (
+        WHERE id_ins IN(
             SELECT i.id_ins
             FROM e_env_ins i
             LEFT JOIN e_ins_trc t ON t.cd_ins = i.id_ins
@@ -247,12 +207,12 @@ public class PurgeDao {
         return purgeRequest("lcl_rqt",Timestamp.valueOf(before.atStartOfDay()));
     }
 
-    public int purgeLogEntry(List<UUID>  ids, Timestamp before){
-        return purgeRequest("log_ent", ids, before, false);
+    public int purgeLogEntry(List<UUID> ids, Timestamp before){
+        return purgeRequest("rpt_evt", ids, before, false);
     }
 
     public int purgeLogEntry(LocalDate before){
-        return purgeRequest("log_ent",Timestamp.valueOf(before.atStartOfDay()));
+        return purgeRequest("rpt_evt",Timestamp.valueOf(before.atStartOfDay()));
     }
 
 
@@ -312,7 +272,7 @@ public class PurgeDao {
 
     public  int purgeBrowserConfig() {
         return template.update("DELETE FROM o_brw_cfg" +
-                " WHERE  NOT EXISTS (SELECT 1 FROM e_env_ins WHERE cd_prn_ses = id_ins);");
+                " WHERE  NOT EXISTS (SELECT 1 FROM e_env_ins WHERE cd_ins = id_ins);");
     }
 
     private int purgeRequestStage(String tableSuffix, String stageTableSuffix, Timestamp before) {
@@ -367,6 +327,7 @@ public class PurgeDao {
                 "NOT EXISTS (SELECT 1 FROM e_main_ses WHERE id_ses = cd_prn_ses);");
     }
 
+    //FIXME: never call
     private int purgeRequestStage(String tableSuffix, String stageTableSuffix, List<UUID> ids, Timestamp before) {
         var subQuery = "SELECT rqt.id_" + tableSuffix +
                 " FROM e_" + tableSuffix + " rqt " +
@@ -403,15 +364,20 @@ public class PurgeDao {
             var type = InstanceType.valueOf(rs.getString("type"));
             var raw = rs.getString("configuration");
 
-            var config = fromJson(raw, InspectCollectorConfiguration.class);
-            var rtt = config == null ? DEFAULT_RETENTION_CONFIG : config.getTracing().getRemote().getRetentionMaxAge();
+            var config = fromJson(raw, InspectCollectorProperties.class);
+            var rtt = config == null || config.getTracing() == null || config.getTracing().getRemote() == null
+                    ? DEFAULT_RETENTION_CONFIG
+                    : config.getTracing().getRemote().getRetentionMaxAge();
             // Extract retention durations directly from the Retention object
             out.add(new PurgeScope(type, app, namespace, rtt));
         }
         return out;
     }
 
-
-
+    public record PurgeScope(
+            InstanceType type,
+            String app,
+            String namespace,
+            Retention retention) {}
 
 }

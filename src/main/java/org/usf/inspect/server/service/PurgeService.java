@@ -7,15 +7,12 @@ import static java.util.Objects.isNull;
 import static java.util.Objects.nonNull;
 import static java.util.concurrent.CompletableFuture.allOf;
 import static java.util.concurrent.CompletableFuture.runAsync;
-import static java.util.stream.Collectors.joining;
-import static org.usf.inspect.core.ExecutorServiceWrapper.wrap;
-import static org.usf.inspect.core.SessionContextManager.emitInfo;
 import static org.usf.inspect.server.Utils.virtualThreadExecutor;
 //import static org.usf.inspect.server.Utils.*;
+import static org.usf.inspect.util.ExecutorServiceWrapper.wrap;
 
 import java.sql.Timestamp;
 import java.time.LocalDate;
-import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -25,7 +22,6 @@ import java.util.function.IntSupplier;
 
 import org.springframework.stereotype.Service;
 import org.usf.inspect.server.dao.PurgeDao;
-import org.usf.inspect.server.dao.PurgeDao.PurgeScope;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -45,12 +41,11 @@ public class PurgeService {
         RuntimeException error = null;
         try {
             var now = now().atStartOfDay().atZone(systemDefault()).toInstant();
-            var scopes = purgeDao.selectInstances();
+            var scopes = purgeDao.selectLastApplicationInstances();
             log.info("------ Purge ------ method=selected, label=Instance, rows={}", scopes.size());
-            emitInfo("method=select, label=Instance, rows=" + scopes.size());
 
             var tasks = new ArrayList<CompletableFuture<Void>>(scopes.size());
-            for (PurgeScope scope : scopes) {
+            for (var scope : scopes) {
                 var beforeTechnical = from(now.minus(scope.retention().getDiagnostic()));
                 var beforeFunctional = from(now.minus(scope.retention().getAudit()));
 
@@ -58,10 +53,6 @@ public class PurgeService {
                 var ids = purgeDao.selectInstanceIds(idsBefore, scope.namespace(), scope.app(), scope.type());
                 log.info("------ Purge ------ method=selected, label=InstanceId, rows={}, app={}, namespace={}, date={}",
                         ids.size(), scope.app(), scope.namespace(), beforeFunctional);
-                emitInfo("method=select, label=InstanceId, rows=" + ids.size()
-                        + ", app=" + scope.app()
-                        + ", namespace=" + scope.namespace()
-                        + ", date=" + beforeFunctional);
 
                 tasks.add(runAsync(
                         runnablePurge(() -> purgeDao.purgeInstance(scope.namespace(), scope.app(), beforeFunctional),
@@ -74,8 +65,8 @@ public class PurgeService {
 
                 //purge old instances that have not dh-end
                 log.info("------ Purge ------ method=purgeAbandonedInstances----------namespace={}, app={}, date={}", scope.namespace(), scope.app(), beforeFunctional);
-                tasks.add(runAsync(
-                        runnablePurge(() -> purgeDao.purgeAbandonedInstances(scope.namespace(), scope.app(), beforeFunctional),
+                tasks.add(runAsync( //TODO we can optimize this query : delete * from env_ins where not exist (select * ins_trc where env_ins.id=ins_trc.id)
+                        runnablePurge(() -> purgeDao.purgeInactiveInstances(scope.namespace(), scope.app(), beforeFunctional),
                                 "AbandonedInstance", scope.app(), scope.namespace(), beforeFunctional),
                         functionalExecutor));
 
@@ -108,7 +99,7 @@ public class PurgeService {
     private CompletableFuture<Void> purge(List<UUID> ids, Timestamp beforeTechnical, Timestamp beforeFunctional, String env, String app) {
         return allOf(
                 //session
-                runAsync(runnablePurge(() -> purgeDao.purgeMainSession(ids, beforeFunctional), "MainSession", app, env, beforeFunctional), functionalExecutor),
+        		runAsync(runnablePurge(() -> purgeDao.purgeMainSession(ids, beforeFunctional), "MainSession", app, env, beforeFunctional), functionalExecutor),
                 runAsync(runnablePurge(() -> purgeDao.purgeRestSession(ids, beforeFunctional), "RestSession", app, env, beforeFunctional), functionalExecutor),
                 //request
                 runAsync(runnablePurge(() -> purgeDao.purgeLocalRequest(ids, beforeFunctional), "LclRequest", app, env, beforeFunctional), functionalExecutor),
@@ -165,11 +156,9 @@ public class PurgeService {
             var sum = action.getAsInt();
             if (dateLimit != null) {
                 log.info("------ Purge ------ method=delete, label={}, rows={}, app={}, env={}, date={}", label, sum, app, env, dateLimit);
-                emitInfo("method=delete, label=" + label + ", rows=" + sum + ", app=" + app + ", env=" + env + ", date=" + dateLimit);
             }
             else {
                 log.info("------ Purge ------ method=delete, label={}, rows={}", label, sum);
-                emitInfo("method=delete, label=" + label + ", rows=" + sum);
             }
         };
     }

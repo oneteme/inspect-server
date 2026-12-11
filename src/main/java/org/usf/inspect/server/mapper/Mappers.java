@@ -12,7 +12,7 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 
-import org.usf.inspect.core.*;
+import org.usf.inspect.*;
 import org.usf.inspect.server.dto.DatabaseRequestDto;
 import org.usf.inspect.server.dto.DirectoryRequestDto;
 import org.usf.inspect.server.dto.FtpRequestDto;
@@ -20,6 +20,7 @@ import org.usf.inspect.server.dto.MailRequestDto;
 import org.usf.inspect.server.dto.MainSessionDto;
 import org.usf.inspect.server.dto.RestRequestDto;
 import org.usf.inspect.server.dto.RestSessionDto;
+import org.usf.inspect.server.dto.SessionEventDto;
 import org.usf.inspect.server.model.DatabaseRequest;
 import org.usf.inspect.server.model.DirectoryRequest;
 import org.usf.inspect.server.model.FtpRequest;
@@ -32,8 +33,8 @@ import org.usf.inspect.server.model.TraceBatch;
 import org.usf.jquery.core.ResultSetMapper;
 import org.usf.jquery.core.RowMapper;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.core.type.TypeReference;
+import tools.jackson.core.JacksonException;
+import tools.jackson.core.type.TypeReference;
 
 public class Mappers {
     public static ResultSetMapper<InstanceEnvironment> instanceEnvironmentResultSetMapper() {
@@ -53,8 +54,12 @@ public class Mappers {
                         rs.getString("branch"),
                         rs.getString("hash"),
                         rs.getString("collector"),
-                        null,
-                        fromJson(rs.getString("configuration"), InspectCollectorConfiguration.class)
+                        rs.getString("additionalProperties") != null
+                                ? defaultMapper.readValue(
+                                rs.getString("additionalProperties"),
+                                new TypeReference<Map<String, String>>() {})
+                                : null,
+                        fromJson(rs.getString("configuration"), InspectCollectorProperties.class)
                         //rs.getString(ADDITIONAL_PROPERTIES.reference()) != null ? mapper.readValue(rs.getString(ADDITIONAL_PROPERTIES.reference()), new TypeReference<Map<String, String>>() {}) : null,
                         //rs.getString(CONFIGURATION.reference()) != null ? mapper.readValue(rs.getString(CONFIGURATION.reference()), InspectCollectorConfiguration.class) : null
                 );
@@ -69,20 +74,15 @@ public class Mappers {
 
     public static RowMapper<ReportEvent> logEntryRowMapper() {
         return (rs, row) -> {
-            try {
-                var trc = new ReportEvent(
+                return new ReportEvent(
                         fromNullableTimestamp(rs.getTimestamp("start")),
                         null,
                         null,
                         rs.getString("logMessage"),
+                        null,
                         rs.getString("stacktrace") != null ? defaultMapper.readValue(rs.getString("stacktrace"), new TypeReference<StackTraceRow[]>() {
                         }) : null
                 );
-                trc.setLevel(rs.getString("logLevel"));
-                return trc;
-            } catch (JsonProcessingException e) {
-                throw new RuntimeException(e);
-            }
         };
     }
 
@@ -99,9 +99,9 @@ public class Mappers {
                 );
     }
 
-    public static RowMapper<MachineResourceUsage> machineResourceUsageRowMapper() {
+    public static RowMapper<SystemMetrics> machineResourceUsageRowMapper() {
         return (rs, row) ->
-                new MachineResourceUsage(
+                new SystemMetrics(
                         fromNullableTimestamp(rs.getTimestamp("start")),
                         rs.getInt("usedHeap"),
                         rs.getInt("commitedHeap"),
@@ -153,12 +153,13 @@ public class Mappers {
                 out.setInstanceId(rs.getObject("instanceEnv", UUID.class));
                 out.setCacheControl(rs.getString("cacheControl"));
                 out.setLinked(rs.getBoolean("linked"));
+                out.setAsyncDuration(rs.getObject("asyncDuration", Long.class));
                 try {
                     String intermediateNodesStr = rs.getString("intermediateNodes");
-                    if (intermediateNodesStr != null) { //TODO String[] => split(',')
-                        out.setIntermediateNodes(defaultMapper.readValue(intermediateNodesStr, new TypeReference<java.util.List<String>>() {}));
+                    if (intermediateNodesStr != null) {
+                        out.setIntermediateNodes(Arrays.asList(intermediateNodesStr.split(",")));
                     }
-                } catch (JsonProcessingException e) {
+                } catch (JacksonException e) {
                     throw new RuntimeException(e);
                 }
                 return out;
@@ -224,6 +225,7 @@ public class Mappers {
             if (rs.next()) {
                 MainSession out = defaultMainSession(rs);
                 out.setType(rs.getString("type"));
+                out.setAsyncDuration(rs.getObject("asyncDuration", Long.class));
                 out.setThreadName(rs.getString("thread"));
                 out.setInstanceId(rs.getObject("instanceEnv", UUID.class));
                 out.setRequestsMask(rs.getInt("mask"));
@@ -296,17 +298,13 @@ public class Mappers {
             out.setName(rs.getString("name"));
             out.setStart(fromNullableTimestamp(rs.getTimestamp("start")));
             out.setEnd(fromNullableTimestamp(rs.getTimestamp("end")));
-            try {
-                out.setException(getExceptionInfoIfNotNull(
-                        rs.getString("errType"),
-                        rs.getString("errMsg"),
-                        rs.getString("stacktrace") != null
-                                ? defaultMapper.readValue(rs.getString("stacktrace"), new TypeReference<StackTraceRow[]>() {})
-                                : null
-                ));
-            } catch (JsonProcessingException e) {
-                throw new RuntimeException(e);
-            }
+            out.setException(getExceptionInfoIfNotNull(
+                    rs.getString("errType"),
+                    rs.getString("errMsg"),
+                    rs.getString("stacktrace") != null
+                            ? defaultMapper.readValue(rs.getString("stacktrace"), new TypeReference<StackTraceRow[]>() {})
+                            : null
+            ));
             return out;
         };
     }
@@ -322,6 +320,7 @@ public class Mappers {
             out.setUser(rs.getString("user"));
             out.setThreadName(rs.getString("thread"));
             out.setType(rs.getString("type"));
+            out.setStatus(rs.getShort("status"));
             return out;
         };
     }
@@ -371,7 +370,7 @@ public class Mappers {
             out.setStart(fromNullableTimestamp(rs.getTimestamp("start")));
             out.setEnd(fromNullableTimestamp(rs.getTimestamp("end")));
             out.setCommand(rs.getString("command"));
-            try {
+            out.setPayload(fromJson(rs.getString("payload"), StagePayload.class));
                 out.setException(getExceptionInfoIfNotNull(
                         rs.getString("errType"),
                         rs.getString("errMsg"),
@@ -379,9 +378,6 @@ public class Mappers {
                                 ? defaultMapper.readValue(rs.getString("stacktrace"), new TypeReference<StackTraceRow[]>() {})
                                 : null
                 ));
-            } catch (JsonProcessingException e) {
-                throw new RuntimeException(e);
-            }
             return out;
         };
     }
@@ -429,7 +425,7 @@ public class Mappers {
             out.setStart(fromNullableTimestamp(rs.getTimestamp("start")));
             out.setEnd(fromNullableTimestamp(rs.getTimestamp("end")));
             out.setCommand(rs.getString("command"));
-            try {
+            out.setPayload(fromJson(rs.getString("payload"), StagePayload.class));
                 out.setException(getExceptionInfoIfNotNull(
                         rs.getString("errType"),
                         rs.getString("errMsg"),
@@ -437,9 +433,6 @@ public class Mappers {
                                 ? defaultMapper.readValue(rs.getString("stacktrace"), new TypeReference<StackTraceRow[]>() {})
                                 : null
                 ));
-            } catch (JsonProcessingException e) {
-                throw new RuntimeException(e);
-            }
             return out;
         };
     }
@@ -484,7 +477,6 @@ public class Mappers {
             out.setCommand(rs.getString("command"));
             out.setStart(fromNullableTimestamp(rs.getTimestamp("start")));
             out.setEnd(fromNullableTimestamp(rs.getTimestamp("end")));
-            try {
                 out.setException(getExceptionInfoIfNotNull(
                         rs.getString("errType"),
                         rs.getString("errMsg"),
@@ -492,9 +484,6 @@ public class Mappers {
                                 ? defaultMapper.readValue(rs.getString("stacktrace"), new TypeReference<StackTraceRow[]>() {})
                                 : null
                 ));
-            } catch (JsonProcessingException e) {
-                throw new RuntimeException(e);
-            }
             return out;
         };
     }
@@ -554,17 +543,14 @@ public class Mappers {
             out.setCommand(rs.getString("command"));
             out.setStart(fromNullableTimestamp(rs.getTimestamp("start")));
             out.setEnd(fromNullableTimestamp(rs.getTimestamp("end")));
-            try {
-                out.setException(getExceptionInfoIfNotNull(
+            out.setPayload(fromJson(rs.getString("payload"), StagePayload.class));
+            out.setException(getExceptionInfoIfNotNull(
                         rs.getString("errType"),
                         rs.getString("errMsg"),
                         rs.getString("stacktrace") != null
                                 ? defaultMapper.readValue(rs.getString("stacktrace"), new TypeReference<StackTraceRow[]>() {})
                                 : null
                 ));
-            } catch (JsonProcessingException e) {
-                throw new RuntimeException(e);
-            }
             return out;
         };
     }
@@ -600,9 +586,23 @@ public class Mappers {
                     fromNullableTimestamp(rs.getTimestamp("start")),
                     rs.getString("type"),
                     rs.getString("value"),
+                    rs.getString("scope"), //TODO change it
                     rs.getString("location"),
                     rs.getObject("sessionId", UUID.class)
             );
+        };
+    }
+
+    public static RowMapper<SessionEventDto> sessionEventMapper(){
+        return (rs, row) -> {
+            var out = new SessionEventDto();
+            out.setInstant(fromNullableTimestamp(rs.getTimestamp("start")));
+            out.setType(rs.getString("type"));
+            out.setValue(rs.getString("value"));
+            out.setSessionId(rs.getObject("sessionId", UUID.class));
+            out.setNamespace(rs.getString("namespace"));
+            out.setAppName(rs.getString("appName"));
+            return out;
         };
     }
 

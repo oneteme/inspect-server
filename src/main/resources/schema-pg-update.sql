@@ -56,19 +56,27 @@ ALTER TABLE e_main_ses ADD COLUMN IF NOT EXISTS cd_stt SMALLINT;
 
 UPDATE e_main_ses
 SET cd_stt = CASE
-                 WHEN va_err_typ IS NOT NULL THEN 500
+                 WHEN va_err_typ IS NOT NULL THEN 400
                  WHEN dh_end is not null then  200
     END;
+
+-- Migration du type de session principal legacy
+UPDATE e_main_ses
+SET va_typ = 'SCHEDULE'
+WHERE va_typ = 'BATCH';
 
 ALTER TABLE e_main_ses DROP COLUMN IF EXISTS va_err_typ;
 ALTER TABLE e_main_ses DROP COLUMN IF EXISTS va_err_msg;
 ALTER TABLE e_main_ses DROP COLUMN IF EXISTS va_stk;
-
+ALTER TABLE e_main_ses
+    ADD COLUMN IF NOT EXISTS va_asy_drt BIGINT;
 
 -- Nettoyage des exceptions legacy
 ALTER TABLE e_rst_ses DROP COLUMN IF EXISTS va_err_typ;
 ALTER TABLE e_rst_ses DROP COLUMN IF EXISTS va_err_msg;
 ALTER TABLE e_rst_ses DROP COLUMN IF EXISTS va_stk;
+ALTER TABLE e_rst_ses
+    ADD COLUMN IF NOT EXISTS va_asy_drt BIGINT;
 
 -- Migration du type du statut HTTP : INT -> SMALLINT
 ALTER TABLE e_rst_ses
@@ -118,35 +126,57 @@ ALTER TABLE e_ins_trc DROP COLUMN IF EXISTS va_fln;
 
 -- Migration de la table e_rsc_usg : ajout des nouvelles colonnes de monitoring
 ALTER TABLE e_rsc_usg ADD COLUMN IF NOT EXISTS nb_act_thr int;
-ALTER TABLE e_rsc_usg ADD COLUMN IF NOT EXISTS nb_str_thr int;
+ALTER TABLE e_rsc_usg ADD COLUMN IF NOT EXISTS nb_dmn_thr int;
 ALTER TABLE e_rsc_usg ADD COLUMN IF NOT EXISTS va_cpu_usg SMALLINT;
 
--- Creation des nouvelles tables namespace et evenements de session
-CREATE TABLE IF NOT EXISTS e_nsp_ins (
-    va_nam varchar NOT NULL UNIQUE,
-    va_enc_tkn varchar NOT NULL
-);
+ALTER TABLE e_log_ent DROP COLUMN IF EXISTS va_lvl;
+ALTER TABLE e_log_ent DROP COLUMN IF EXISTS cd_prn_ses;
+ALTER TABLE e_log_ent ADD COLUMN IF NOT EXISTS va_err_typ varchar;
+ALTER TABLE e_log_ent ADD COLUMN IF NOT EXISTS va_thr varchar;
+ALTER TABLE e_log_ent ADD COLUMN IF NOT EXISTS va_act varchar;
+DROP INDEX IF EXISTS idx_log_ent_cd_prn_ses;
+DROP INDEX IF EXISTS idx_log_ent_cd_ins;
 
-CREATE TABLE IF NOT EXISTS e_ses_evt (
-    dh_str timestamp(6),
-    va_typ varchar,
-    va_cnt varchar,
-    va_lct varchar,
-    cd_prn_ses uuid
-    );
+ALTER TABLE e_log_ent RENAME TO e_rpt_evt;
 
 -- Migration de la table e_exc_inf : ajout des champs va_cas et va_trc_typ
 ALTER TABLE e_exc_inf ADD COLUMN IF NOT EXISTS va_cas json;
-ALTER TABLE e_exc_inf ADD COLUMN IF NOT EXISTS va_trc_typ SMALLINT;
+ALTER TABLE e_exc_inf RENAME COLUMN va_typ TO va_trc_typ;
 ALTER TABLE e_exc_inf RENAME COLUMN cd_rqt TO cd_trc;
+ALTER TABLE e_exc_inf ALTER COLUMN cd_ord TYPE bigint;
+
+UPDATE e_exc_inf
+SET va_trc_typ = '10'
+where va_trc_typ = 'REST';
+
+UPDATE e_exc_inf
+SET va_trc_typ = '11'
+where va_trc_typ = 'JDBC';
+
+UPDATE e_exc_inf
+SET va_trc_typ = '12'
+where va_trc_typ = 'SMTP';
+
+UPDATE e_exc_inf
+SET va_trc_typ = '13'
+where va_trc_typ = 'LDAP';
+
+UPDATE e_exc_inf
+SET va_trc_typ = '14'
+where va_trc_typ = 'FTP';
+
+UPDATE e_exc_inf
+SET va_trc_typ = '99'
+where va_trc_typ = 'LOCAL';
+
+ALTER TABLE e_exc_inf ALTER COLUMN va_trc_typ TYPE smallint USING va_trc_typ::smallint;
 
 -- Migration du namespace historique
 -- reprise de la valeur de va_env vers cd_nsp
 ALTER TABLE e_env_ins ADD COLUMN IF NOT EXISTS cd_nsp varchar;
 
 UPDATE e_env_ins
-SET cd_nsp = UPPER(<prefix> || '-' || va_env)
-  WHERE va_env IS NOT NULL;
+SET cd_nsp = 'jarvis' || '-' || va_env;
 
 -- Migration de l'identifiant legacy du serveur distant dans la configuration
 UPDATE e_env_ins
@@ -160,23 +190,9 @@ WHERE va_cnf::jsonb #>> '{tracing,remote,@type}' = 'rest-rmt';
 
 --TODO add UPPER(<prefix> || '-' || va_env) + TOKEN => va_enc_tkn
 
---Ajout de la table BrowserConfig
-CREATE TABLE IF NOT EXISTS o_brw_cfg (
-          va_dvc_dsp_rsl varchar,
-          va_dvc_orn varchar,
-          va_dvc_cnt varchar,
-          va_sav_dta boolean,
-          va_wdw_vpt_bds varchar,
-          va_wdw_zom_lvl varchar,
-          va_usr_lng varchar,
-          va_usr_thm varchar,
-          --va_nav_rfr varchar,
-          cd_prn_ses uuid
-);
-
+ALTER TABLE o_brw_cfg RENAME COLUMN cd_prn_ses TO cd_ins;
 -- Migration des index environnement
 DROP INDEX IF EXISTS idx_env_ins_va_app_va_env;
-CREATE INDEX IF NOT EXISTS idx_env_ins_cd_nsp ON e_env_ins(cd_nsp);
 
 -- Suppression des objets legacy user action
 DROP INDEX IF EXISTS idx_usr_acn_cd_prn_ses;

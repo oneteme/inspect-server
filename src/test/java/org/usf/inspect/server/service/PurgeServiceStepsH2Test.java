@@ -12,6 +12,7 @@ import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -21,8 +22,9 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.util.ReflectionTestUtils;
-import org.usf.inspect.core.InspectCollectorConfiguration;
-import org.usf.inspect.core.InstanceType;
+import org.usf.inspect.DispatchState;
+import org.usf.inspect.InspectCollectorProperties;
+import org.usf.inspect.InstanceType;
 import org.usf.inspect.core.TraceDispatcherHub;
 import org.usf.inspect.server.dao.PurgeDao;
 
@@ -41,10 +43,15 @@ class PurgeServiceStepsH2Test {
 
     @BeforeEach
     void cleanDatabase() {
-        var configuration = new InspectCollectorConfiguration();
-        configuration.setEnabled(false);
-        ((TraceDispatcherHub) hub()).configure(configuration);
+        ((TraceDispatcherHub) hub()).setState(DispatchState.DISABLE);
         executeSql("cleanup.sql");
+    }
+
+    @AfterEach
+    void restoreHubState() {
+        //the hub is a JVM-wide singleton shared across Spring test contexts;
+        //restore its state so later contexts (other test classes) can still dispatch
+        ((TraceDispatcherHub) hub()).setState(DispatchState.COLLECT);
     }
 
     @Test
@@ -96,7 +103,7 @@ class PurgeServiceStepsH2Test {
     void purgeAbandonedInstances_ShouldUseLatestTraceOrInstanceStartDate() {
         executeSql("jdd-insert-purge-service-abandoned-instances-test.sql");
 
-        var deletedRows = purgeDao.purgeAbandonedInstances(
+        var deletedRows = purgeDao.purgeInactiveInstances(
                 NAMESPACE,
                 APP,
                 timestampDaysAgo(7)
@@ -116,7 +123,7 @@ class PurgeServiceStepsH2Test {
         purge.join();
 
         assertEquals(0, countByInstance("e_ins_trc", ORPHAN_INSTANCE_ID));
-        assertEquals(0, countByInstance("e_log_ent", ORPHAN_INSTANCE_ID));
+        assertEquals(0, countByInstance("e_rpt_evt", ORPHAN_INSTANCE_ID));
     }
 
     private boolean instanceExists(UUID id) {

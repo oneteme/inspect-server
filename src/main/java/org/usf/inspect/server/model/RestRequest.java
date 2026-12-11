@@ -1,12 +1,11 @@
 package org.usf.inspect.server.model;
 
+import java.util.List;
+
 import com.fasterxml.jackson.annotation.JsonCreator;
+
 import lombok.Getter;
 import lombok.Setter;
-import org.usf.inspect.core.HttpRequestSignal;
-import org.usf.inspect.core.HttpRequestUpdate;
-
-import java.util.List;
 
 /**
  * 

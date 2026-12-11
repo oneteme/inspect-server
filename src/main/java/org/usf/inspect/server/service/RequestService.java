@@ -3,9 +3,9 @@ package org.usf.inspect.server.service;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
-import org.usf.inspect.core.ExceptionTrace;
-import org.usf.inspect.core.SessionMask;
-import org.usf.inspect.core.StackTraceRow;
+import org.usf.inspect.ExceptionTrace;
+import org.usf.inspect.SessionEventMask;
+import org.usf.inspect.StackTraceRow;
 import org.usf.inspect.server.Utils;
 import org.usf.inspect.server.dao.RequestDao;
 import org.usf.inspect.server.erm.*;
@@ -27,9 +27,8 @@ import static java.sql.Timestamp.from;
 import static java.util.UUID.fromString;
 import static java.util.function.Function.identity;
 import static java.util.stream.Collectors.toMap;
-import static org.usf.inspect.core.ExecutorServiceWrapper.wrap;
-import static org.usf.inspect.server.JsonUtils.fromJson;
 import static org.usf.inspect.server.Utils.*;
+import static org.usf.inspect.util.ExecutorServiceWrapper.wrap;
 import static org.usf.jquery.core.Join.innerJoin;
 import static org.usf.jquery.core.Mappers.toListMapper;
 
@@ -351,7 +350,7 @@ public class RequestService {
 
 
     private void updateSessionsForTree(Collection<UUID> ids, Session parent)  {
-        var start = parent.getStart();
+        var start = parent.getStart().minusSeconds(1);
         var sessions = Utils.isEmpty(ids) ? new ArrayList<Session>() : getRestSessions(ids, start, true);
         sessions.add(parent);
         var reqMap = sessions.stream().collect(toMap(Session::getId, identity()));
@@ -362,22 +361,22 @@ public class RequestService {
             combinedMask |= s.getRequestsMask();
         }
         var futures = new ArrayList<CompletableFuture<?>>();
-        if (SessionMask.REST.is(combinedMask)) {
+        if (SessionEventMask.REST.is(combinedMask)) {
             futures.add(CompletableFuture.runAsync(() -> getRestRequestsCompleteForParent(reqMap.keySet(), start).forEach(r -> {
                 reqMap.get(r.getSessionId()).getRestRequests().add(r);
                 r.setRemoteTrace((RestSessionWrapper) reqMap.get(r.getId()));
             }), executorService));
         }
-        if (SessionMask.FTP.is(combinedMask)) {
+        if (SessionEventMask.FTP.is(combinedMask)) {
             futures.add(CompletableFuture.runAsync(() -> getFtpRequestsComplete(reqMap.keySet(), start).forEach(q -> reqMap.get(q.getSessionId()).getFtpRequests().add(q)), executorService));
         }
-        if (SessionMask.SMTP.is(combinedMask)) {
+        if (SessionEventMask.SMTP.is(combinedMask)) {
             futures.add(CompletableFuture.runAsync(() -> getSmtpRequestsComplete(reqMap.keySet(), start).forEach(q -> reqMap.get(q.getSessionId()).getMailRequests().add(q)), executorService));
         }
-        if (SessionMask.LDAP.is(combinedMask)) {
+        if (SessionEventMask.LDAP.is(combinedMask)) {
             futures.add(CompletableFuture.runAsync(() -> getLdapRequestsComplete(reqMap.keySet(), start).forEach(q -> reqMap.get(q.getSessionId()).getLdapRequests().add(q)), executorService));
         }
-        if (SessionMask.JDBC.is(combinedMask)) {
+        if (SessionEventMask.JDBC.is(combinedMask)) {
             getDatabaseRequestsComplete(reqMap.keySet(), start).forEach(q -> reqMap.get(q.getSessionId()).getDatabaseRequests().add(q));
         }
         CompletableFuture.allOf(futures.toArray(CompletableFuture[]::new)).join();
@@ -434,22 +433,22 @@ public class RequestService {
                 session.setAppName(rs.getString("appName"));
                 session.setRequestsMask(rs.getInt("mask"));
                 if (initializeRequestLists) {
-                    if(SessionMask.JDBC.is(session.getRequestsMask())) {
+                    if(SessionEventMask.JDBC.is(session.getRequestsMask())) {
                         session.setDatabaseRequests(new ArrayList<>());
                     }
-                    if(SessionMask.LOCAL.is(session.getRequestsMask())) {
+                    if(SessionEventMask.LOCAL.is(session.getRequestsMask())) {
                         session.setLocalRequests(new ArrayList<>());
                     }
-                    if(SessionMask.REST.is(session.getRequestsMask())) {
+                    if(SessionEventMask.REST.is(session.getRequestsMask())) {
                         session.setRestRequests(new ArrayList<>());
                     }
-                    if(SessionMask.FTP.is(session.getRequestsMask())) {
+                    if(SessionEventMask.FTP.is(session.getRequestsMask())) {
                         session.setFtpRequests(new ArrayList<>());
                     }
-                    if(SessionMask.SMTP.is(session.getRequestsMask())) {
+                    if(SessionEventMask.SMTP.is(session.getRequestsMask())) {
                         session.setMailRequests(new ArrayList<>());
                     }
-                    if(SessionMask.LDAP.is(session.getRequestsMask())) {
+                    if(SessionEventMask.LDAP.is(session.getRequestsMask())) {
                         session.setLdapRequests(new ArrayList<>());
                     }
                 }
@@ -491,22 +490,22 @@ public class RequestService {
                 main.setInstanceId(rs.getObject("instanceEnv", java.util.UUID.class));
                 main.setRequestsMask(rs.getInt("mask"));
                 if (initializeRequestLists) {
-                    if(SessionMask.JDBC.is(main.getRequestsMask())) {
+                    if(SessionEventMask.JDBC.is(main.getRequestsMask())) {
                         main.setDatabaseRequests(new ArrayList<>());
                     }
-                    if(SessionMask.LOCAL.is(main.getRequestsMask())) {
+                    if(SessionEventMask.LOCAL.is(main.getRequestsMask())) {
                         main.setLocalRequests(new ArrayList<>());
                     }
-                    if(SessionMask.REST.is(main.getRequestsMask())) {
+                    if(SessionEventMask.REST.is(main.getRequestsMask())) {
                         main.setRestRequests(new ArrayList<>());
                     }
-                    if(SessionMask.FTP.is(main.getRequestsMask())) {
+                    if(SessionEventMask.FTP.is(main.getRequestsMask())) {
                         main.setFtpRequests(new ArrayList<>());
                     }
-                    if(SessionMask.SMTP.is(main.getRequestsMask())) {
+                    if(SessionEventMask.SMTP.is(main.getRequestsMask())) {
                         main.setMailRequests(new ArrayList<>());
                     }
-                    if(SessionMask.LDAP.is(main.getRequestsMask())) {
+                    if(SessionEventMask.LDAP.is(main.getRequestsMask())) {
                         main.setLdapRequests(new ArrayList<>());
                     }
                 }
@@ -527,7 +526,7 @@ public class RequestService {
                         restRequest.status(), restRequest.sizeIn(), restRequest.sizeOut(), restRequest.contentEncodingIn(), restRequest.contentEncodingOut(), restRequest.start(), restRequest.end(), restRequest.thread(),
                         restRequest.linked(), restRequest.parent()
                 )
-                .criteria(restRequest.parent().in(ids.stream().toArray(UUID[]::new)));
+                .criteria(restRequest.parent().in(ids.toArray(new UUID[0])));
         if(start != null) {
             v.criteria(restRequest.start().ge(start));
         }
@@ -554,7 +553,6 @@ public class RequestService {
                 out.setThreadName(rs.getString("thread"));
                 out.setLinked(rs.getBoolean("linked"));
                 out.setAuthScheme(rs.getString("auth"));
-             //   out.setException(getExceptionInfoIfNotNull(rs.getString("errType"), rs.getString("errMsg"), null));
                 outs.add(out);
             }
             return outs;
@@ -569,9 +567,9 @@ public class RequestService {
                 .columns(
                         databaseRequest.id(), databaseRequest.host(), databaseRequest.port(), databaseRequest.db(), databaseRequest.start(), databaseRequest.end(),
                         databaseRequest.user(), databaseRequest.thread(), databaseRequest.driver(), databaseRequest.dbName(), databaseRequest.dbVersion(), databaseRequest.command(),
-                        databaseRequest.schema(), databaseRequest.parent()
+                        databaseRequest.schema(),databaseRequest.status(), databaseRequest.parent()
                 )
-                .criteria(databaseRequest.parent().in(ids.stream().toArray(UUID[]::new)));
+                .criteria(databaseRequest.parent().in(ids.toArray(new UUID[0])));
         if (start != null) {
             v.criteria(databaseRequest.start().ge(from(start)));
         }
@@ -592,6 +590,7 @@ public class RequestService {
                 out.setDriverVersion(rs.getString("driver"));
                 out.setProductName(rs.getString("dbName"));
                 out.setProductVersion(rs.getString("dbVersion"));
+                out.setStatus(rs.getShort("status"));
                 out.setActions(new ArrayList<>());
                 out.setCommand(rs.getString("command"));
                 out.setSchema(rs.getString("schema"));
@@ -608,9 +607,9 @@ public class RequestService {
         var v = new QueryComposer()
                 .columns(
                         ftpRequest.id(), ftpRequest.host(), ftpRequest.port(), ftpRequest.protocol(), ftpRequest.serverVersion(), ftpRequest.clientVersion(),
-                        ftpRequest.start(), ftpRequest.end(), ftpRequest.command(), ftpRequest.user(), ftpRequest.thread(), ftpRequest.parent()
+                        ftpRequest.start(), ftpRequest.end(), ftpRequest.command(), ftpRequest.user(), ftpRequest.thread(), ftpRequest.status(), ftpRequest.parent()
                 )
-                .criteria(ftpRequest.parent().in(ids.stream().toArray(UUID[]::new)));
+                .criteria(ftpRequest.parent().in(ids.toArray(new UUID[0])));
         if (start != null) {
             v.criteria(ftpRequest.start().ge(from(start)));
         }
@@ -631,6 +630,7 @@ public class RequestService {
                 out.setCommand(rs.getString("command"));
                 out.setUser(rs.getString("user"));
                 out.setThreadName(rs.getString("thread"));
+                out.setStatus(rs.getShort("status"));
                 out.setActions(new ArrayList<>());
                 outs.add(out);
             }
@@ -644,9 +644,9 @@ public class RequestService {
 
         var v = new QueryComposer()
                 .columns(
-                        smtpRequest.id(), smtpRequest.host(), smtpRequest.port(), smtpRequest.start(), smtpRequest.end(), smtpRequest.command(), smtpRequest.user(), smtpRequest.thread(), smtpRequest.parent()
+                        smtpRequest.id(), smtpRequest.host(), smtpRequest.port(), smtpRequest.start(), smtpRequest.end(), smtpRequest.command(), smtpRequest.user(), smtpRequest.thread(), smtpRequest.status(), smtpRequest.parent()
                 )
-                .criteria(smtpRequest.parent().in(ids.stream().toArray(UUID[]::new)));
+                .criteria(smtpRequest.parent().in(ids.toArray(new UUID[0])));
         if (start != null) {
             v.criteria(smtpRequest.start().ge(start));
         }
@@ -664,6 +664,7 @@ public class RequestService {
                 out.setCommand(rs.getString("command"));
                 out.setUser(rs.getString("user"));
                 out.setThreadName(rs.getString("thread"));
+                out.setStatus(rs.getShort("status"));
                 out.setActions(new ArrayList<>());
                 outs.add(out);
             }
@@ -677,9 +678,9 @@ public class RequestService {
 
         var v = new QueryComposer()
                 .columns(
-                        ldapRequest.id(), ldapRequest.host(), ldapRequest.port(), ldapRequest.protocol(), ldapRequest.start(), ldapRequest.end(), ldapRequest.command(), ldapRequest.user(), ldapRequest.thread(), ldapRequest.parent()
+                        ldapRequest.id(), ldapRequest.host(), ldapRequest.port(), ldapRequest.protocol(), ldapRequest.start(), ldapRequest.end(), ldapRequest.command(), ldapRequest.user(), ldapRequest.thread(), ldapRequest.status(), ldapRequest.parent()
                 )
-                .criteria(ldapRequest.parent().in(ids.stream().toArray(UUID[]::new)));
+                .criteria(ldapRequest.parent().in(ids.toArray(new UUID[0])));
         if (start != null) {
             v.criteria(ldapRequest.start().ge(start));
         }
@@ -698,6 +699,7 @@ public class RequestService {
                 out.setCommand(rs.getString("command"));
                 out.setUser(rs.getString("user"));
                 out.setThreadName(rs.getString("thread"));
+                out.setStatus(rs.getShort("status"));
                 out.setActions(new ArrayList<>());
                 outs.add(out);
             }
@@ -742,5 +744,13 @@ public class RequestService {
             return new ExceptionTrace(className, message, stackTraceRows, null);
         }
         return null;
+    }
+
+    public List<Map<String, Object>> getDatabaseSize() {
+        return dao.getDatabaseSize();
+    }
+
+    public List<Map<String, Object>> getTablesSize() {
+        return dao.getTablesSize();
     }
 }

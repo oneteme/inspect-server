@@ -2,9 +2,12 @@ package org.usf.inspect.server.erm;
 
 import static org.usf.inspect.server.erm.ViewRegistryConstant.*;
 import static org.usf.inspect.server.mapper.Mappers.*;
+import static org.usf.jquery.core.JDBCType.INTEGER;
 import static org.usf.jquery.core.JDBCType.VARCHAR;
 import static org.usf.jquery.core.Mappers.toListMapper;
 import static org.usf.jquery.core.Operators.function;
+import static org.usf.jquery.core.Operators.window;
+import static org.usf.jquery.core.Parameter.optional;
 import static org.usf.jquery.core.Parameter.required;
 import static org.usf.jquery.core.Parameter.varargs;
 import static org.usf.jquery.core.Predicate.*;
@@ -91,7 +94,7 @@ public interface InspectStore extends StoreCatalog {
 	@Expose(identity = "instance_trace")
 	InstanceTraceCatalog instanceTrace();
 	
-	@Bind("e_log_ent")
+	@Bind("e_rpt_evt")
 	@Expose(identity = "log_entry")
 	LogEntryCatalog logEntry();
 	
@@ -103,7 +106,13 @@ public interface InspectStore extends StoreCatalog {
 	@Expose(identity = "session_event")
 	SessionEventCatalog sessionEvent();
 
+	@Bind("o_brw_cfg")
+	@Expose(identity = "browser_config")
+	BrowserConfigCatalog browserConfig();
 
+	default OperatorDefinition lag() {
+		return window(firstArgType(), "LAG", required(), optional(INTEGER), optional(firstArgType()));
+	}
 	default OperatorDefinition coalesce() {
 		return function(firstArgType(), "COALESCE", required(), varargs(VARCHAR));
 	}
@@ -113,7 +122,7 @@ public interface InspectStore extends StoreCatalog {
 			case "5xx"-> ge(500);
 			case "4xx"-> ge(400).and(lt(500));
 			case "2xx"-> ge(200).and(lt(300));
-			case "0"->	 eq(0);
+			case "0xx"-> lt(100);
 			case "pending"-> isNull();
 			default -> null;
 		});
@@ -155,6 +164,7 @@ public interface InspectStore extends StoreCatalog {
 			.register(LDAP_REQUEST_STAGE_ROW_MAPPER, rsp-> defaultExecutor(toListMapper(ldapRequestStageRowMapper())))
 			.register(EXCEPTION_BY_REQUEST_RESULTSET_MAPPER, rsp-> defaultExecutor(exceptionByRequestResultSetMapper()))
 			.register(EXCEPTION_ROW_MAPPER, rsp-> defaultExecutor(toListMapper(exceptionRowMapper())))
-			.register(SESSION_EVENT_ROW_MAPPER, rsp-> defaultExecutor(toListMapper(sessionEventRowMapper())));
+			.register(SESSION_EVENT_ROW_MAPPER, rsp-> defaultExecutor(toListMapper(sessionEventRowMapper())))
+			.register(SESSION_EVENT_MAPPER, rsp -> defaultExecutor(toListMapper(sessionEventMapper())));
 
 }

@@ -7,6 +7,19 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
+import org.usf.inspect.DatabaseRequestStage;
+import org.usf.inspect.DirectoryRequestStage;
+import org.usf.inspect.ExceptionTrace;
+import org.usf.inspect.FtpRequestStage;
+import org.usf.inspect.HttpRequestStage;
+import org.usf.inspect.HttpSessionStage;
+import org.usf.inspect.InstanceEnvironment;
+import org.usf.inspect.Mail;
+import org.usf.inspect.MailRequestStage;
+import org.usf.inspect.ReportEvent;
+import org.usf.inspect.SessionEvent;
+import org.usf.inspect.SystemMetrics;
 import org.usf.inspect.core.*;
 import org.usf.inspect.server.dto.*;
 import org.usf.inspect.server.erm.InspectStore;
@@ -31,6 +44,9 @@ import static org.springframework.http.ResponseEntity.status;
 import static org.usf.inspect.server.Utils.fromNullableTimestamp;
 import static org.usf.inspect.server.erm.ViewRegistryConstant.*;
 import static org.usf.jquery.mvc.QueryExtension.Modifier.REJECT;
+
+import java.sql.ResultSet;
+import java.sql.SQLException;
 
 @Slf4j
 @CrossOrigin
@@ -79,7 +95,7 @@ public class RequestController {
     @QueryTemplate(
             dataset = "instance",
             view = INSTANCE_ENVIRONMENT_RESULTSET_MAPPER,
-            select = "app_name,version,address,environement,os,re,user,type,start,collector,branch,hash,end,resource,configuration,id,namespace")
+            select = "app_name,version,address,environement,os,re,user,type,start,collector,branch,hash,end,resource,configuration,id,namespace,additionalProperties")
     public ResponseEntity<InstanceEnvironment> fetchInstance(
             MvcRequest mvc,
             @PathVariable String instanceId
@@ -112,21 +128,21 @@ public class RequestController {
             dataset = "resource_usage",
             view = MACHINE_RESOURCE_USAGE_ROW_MAPPER,
             select = "low_heap,high_heap,start")
-    public Collection<MachineResourceUsage> fetchResourceUsages(
+    public Collection<SystemMetrics> fetchResourceUsages(
             MvcRequest mvc,
             @PathVariable String instanceId
     )  {
         var store = mvc.getStore().unwrap(InspectStore.class);
         mvc.getComposer().criteria(store.resourceUsage().instanceEnv().eq(fromString(instanceId))); // UUID
 
-        return (Collection<MachineResourceUsage>) mvc.execute();
+        return (Collection<SystemMetrics>) mvc.execute();
     }
 
     @GetMapping("instance/{instanceId}/log/entry")
     @QueryExtension(select = REJECT, overrideView = false)
     @QueryTemplate(dataset = "log_entry",
             view = LOG_ENTRY_ROW_MAPPER,
-            select = "start,log_level,log_message,stacktrace",
+            select = "start,log_message,stacktrace",
             order = "start.desc")
     public Collection<ReportEvent> fetchLogEntriesByInstance(
             MvcRequest mvc,
@@ -134,22 +150,6 @@ public class RequestController {
     ) {
         var store = mvc.getStore().unwrap(InspectStore.class);
         mvc.getComposer().criteria(store.logEntry().instanceEnv().eq(fromString(instanceId))); // UUID
-
-        return (Collection<ReportEvent>) mvc.execute();
-    }
-
-    @GetMapping("session/{sessionId}/log/entry")
-    @QueryExtension(select = REJECT, overrideView = false)
-    @QueryTemplate(dataset = "log_entry",
-            view = LOG_ENTRY_ROW_MAPPER,
-            select = "start,log_level,log_message,stacktrace",
-            order = "start.desc")
-    public Collection<ReportEvent> fetchLogEntriesBySession(
-            MvcRequest mvc,
-            @PathVariable String sessionId
-    ) {
-        var store = mvc.getStore().unwrap(InspectStore.class);
-        mvc.getComposer().criteria(store.logEntry().parent().eq(fromString(sessionId))); // UUID
 
         return (Collection<ReportEvent>) mvc.execute();
     }
@@ -238,7 +238,7 @@ public class RequestController {
     @QueryExtension(select = REJECT, overrideView = false)
     @QueryTemplate(dataset = "main_session",
             view = MAIN_SESSION_RESULTSET_MAPPER,
-            select = "id,name,start,end,type,location,thread,status,mask,user,instance_env")
+            select = "id,name,start,end,type,location,thread,status,mask,user,instance_env,async_duration")
     public ResponseEntity<MainSession> fetchMainSession(
             MvcRequest mvc,
             @PathVariable String sessionId
@@ -318,7 +318,7 @@ public class RequestController {
     @QueryExtension(select = REJECT, overrideView = false)
     @QueryTemplate(dataset = "rest_session",
             view = REST_SESSION_RESULTSET_MAPPER,
-            select = "id,api_name,method,protocol,host,port,path,query,media,auth,status,size_in,size_out,content_encoding_in,content_encoding_out,start,end,thread,mask,user,user_agt,cache_control,linked,instance_env,intermediate_nodes")
+            select = "id,api_name,method,protocol,host,port,path,query,media,auth,status,size_in,size_out,content_encoding_in,content_encoding_out,start,end,thread,mask,user,user_agt,cache_control,linked,instance_env,intermediate_nodes,async_duration")
     public ResponseEntity<RestSession> fetchRestSession(
             MvcRequest mvc,
             @PathVariable String sessionId) {
@@ -566,7 +566,7 @@ public class RequestController {
     @QueryExtension(select = REJECT, overrideView = false)
     @QueryTemplate(dataset = "database_stage",
             view = DATABASE_REQUEST_STAGE_ROW_MAPPER,
-            select = "name,order,start,end,command,exception.err_type,exception.err_msg,exception.stacktrace,parent",
+            select = "name,order,start,end,command,payload,exception.err_type,exception.err_msg,exception.stacktrace,parent",
             join = "exception",
             order = "order")
     public Collection<DatabaseRequestStage> fetchDatabaseRequestStages(
@@ -621,7 +621,7 @@ public class RequestController {
     @QueryExtension(select = REJECT, overrideView = false)
     @QueryTemplate(dataset = "ftp_stage",
             view = FTP_REQUEST_STAGE_ROW_MAPPER,
-            select = "name,order,start,end,command,exception.err_type,exception.err_msg,exception.stacktrace,parent",
+            select = "name,order,start,end,command,payload,exception.err_type,exception.err_msg,exception.stacktrace,parent",
             join = "exception",
             order = "order")
     public Collection<FtpRequestStage> fetchFtpRequestStages(
@@ -746,7 +746,7 @@ public class RequestController {
     @QueryExtension(select = REJECT, overrideView = false)
     @QueryTemplate(dataset = "ldap_stage",
             view = LDAP_REQUEST_STAGE_ROW_MAPPER,
-            select = "name,order,start,end,command,exception.err_type,exception.err_msg,exception.stacktrace,parent",
+            select = "name,order,start,end,command,payload,exception.err_type,exception.err_msg,exception.stacktrace,parent",
             join = "exception",
             order = "order")
     public Collection<DirectoryRequestStage> fetchLdapRequestStages(
@@ -781,11 +781,11 @@ public class RequestController {
         return requestService.getRequestSchema(namespace, start, end, host);
     }
 
-    @GetMapping("session/{sessionId}/user/action")
+    @GetMapping("session/{sessionId}/event")
     @QueryExtension(select = REJECT, overrideView = false)
     @QueryTemplate(dataset = "session_event",
             view = SESSION_EVENT_ROW_MAPPER,
-            select = "start,type,value,location,sessionId",
+            select = "start,type,value,scope,location,sessionId",
             order = "start")
     public Collection<SessionEvent> getUserActions(
             MvcRequest mvc,
@@ -800,7 +800,7 @@ public class RequestController {
     @QueryExtension(select = REJECT, overrideView = false)
     @QueryTemplate(dataset = "main_session",
             view = SESSION_EVENT_ROW_MAPPER,
-            select = "id,name,start,end,location,session_event.type:type,session_event.start:session_start,session_event.value:value,session_event.location:event_location,session_event.sessionId",
+            select = "id,name,start,end,location,session_event.type:type,session_event.start:session_start,session_event.value:value,session_event.location:event_location,session_event.scope:scope,session_event.sessionId",
             join = "session_event",
             order = "main_session.start,session_event.start", ignore = "date")
     public Collection<SessionEventDto> getUserActions(
@@ -810,33 +810,84 @@ public class RequestController {
     ) {
         var store = mvc.getStore().unwrap(InspectStore.class);
         mvc.getComposer().criteria(store.mainSession().user().eq(user).and(store.sessionEvent().start().ge(date)).and(store.mainSession().name().ne("<startup>")));
+        return store.execute(mvc.getComposer().compose(store), RequestController::mapSessionEventRows);
+    }
 
-        return store.execute(mvc.getComposer().compose(store), rs -> {
-            List<SessionEventDto> sessions = new ArrayList<>();
-            while (rs.next()) {
-                var sessionEvent =  new SessionEvent(
-                        fromNullableTimestamp(rs.getTimestamp("session_start")),
-                        rs.getString("type"),
-                        rs.getString("value"),
-                        rs.getString("event_location"),
-                        rs.getObject("sessionId", UUID.class)
-                );
-                var cdSession = rs.getObject("sessionId", UUID.class);
-                var session = sessions.stream().filter(s -> s.getId().equals(cdSession)).findFirst().orElse(null);
-                if(session == null) {
-                    session = new SessionEventDto();
-                    session.setId(rs.getObject("id", UUID.class));
-                    session.setStart(fromNullableTimestamp(rs.getTimestamp("start")));
-                    session.setEnd(fromNullableTimestamp(rs.getTimestamp("end")));
-                    session.setName(rs.getString("name"));
-                    session.setLocation(rs.getString("location"));
-                    session.setSessionEvents(new ArrayList<>(List.of(sessionEvent)));
-                    sessions.add(session);
-                } else {
-                    session.getSessionEvents().add(sessionEvent);
-                }
+    @GetMapping("session/instance/{instanceId}/action")
+    @QueryExtension(select = REJECT, overrideView = false)
+    @QueryTemplate(dataset = "main_session",
+            view = SESSION_EVENT_ROW_MAPPER,
+            select = "id,name,start,end,location,session_event.type:type,session_event.start:session_start,session_event.value:value,session_event.location:event_location,session_event.scope:scope,session_event.sessionId",
+            join = "session_event",
+            order = "main_session.start,session_event.start", ignore = {"date", "end"})
+    public Collection<SessionEventDto> getUserActionsByInstance(
+            MvcRequest mvc,
+            @PathVariable(name = "instanceId") UUID instanceId,
+            @RequestParam(name = "date") @Validate(Condition.INSTANT) Instant date,
+            @RequestParam(name = "end", required = false) @Validate(Condition.INSTANT) Instant end
+    ) {
+        if (end != null && !date.isBefore(end)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La date de debut doit preceder la date de fin");
+        }
+        var store = mvc.getStore().unwrap(InspectStore.class);
+        mvc.getComposer().criteria(store.mainSession().instanceEnv().eq(instanceId).and(store.sessionEvent().start().ge(date)));
+        if (end != null) {
+            mvc.getComposer().criteria(store.sessionEvent().start().lt(end));
+        }
+        return store.execute(mvc.getComposer().compose(store), RequestController::mapSessionEventRows);
+    }
+
+    private static List<SessionEventDto> mapSessionEventRows(ResultSet rs) throws SQLException {
+        List<SessionEventDto> sessions = new ArrayList<>();
+        while (rs.next()) {
+            var sessionEvent = new SessionEvent(
+                    fromNullableTimestamp(rs.getTimestamp("session_start")),
+                    rs.getString("type"),
+                    rs.getString("value"),
+                    rs.getString("scope"),
+                    rs.getString("event_location"),
+                    rs.getObject("sessionId", UUID.class)
+            );
+            var cdSession = rs.getObject("sessionId", UUID.class);
+            var session = sessions.stream().filter(s -> s.getId().equals(cdSession)).findFirst().orElse(null);
+            if (session == null) {
+                session = new SessionEventDto();
+                session.setId(rs.getObject("id", UUID.class));
+                session.setStart(fromNullableTimestamp(rs.getTimestamp("start")));
+                session.setEnd(fromNullableTimestamp(rs.getTimestamp("end")));
+                session.setName(rs.getString("name"));
+                session.setLocation(rs.getString("location"));
+                session.setSessionEvents(new ArrayList<>(List.of(sessionEvent)));
+                sessions.add(session);
+            } else {
+                session.getSessionEvents().add(sessionEvent);
             }
-            return sessions;
-        });
+        }
+        return sessions;
+    }
+
+    @GetMapping("session/event")
+    @QueryGuard(maxRows = 300000)
+    @QueryExtension(select = REJECT, join = REJECT, overrideView = false)
+    @QueryTemplate(dataset = "session_event",
+            view = SESSION_EVENT_MAPPER,
+            select = "start,type,value,sessionId,instance.namespace,instance.app_name",
+            join = "instance",
+            order = "start")
+    public Collection<SessionEventDto> fetchSessionEvents(
+            MvcRequest mvc
+    )  {
+
+        return (Collection<SessionEventDto>) mvc.execute();
+    }
+
+    @GetMapping("database")
+    public List<Map<String, Object>> getDatabaseSize() {
+        return requestService.getDatabaseSize();
+    }
+
+    @GetMapping("database/table")
+    public List<Map<String, Object>> getTablesSize() {
+        return requestService.getTablesSize();
     }
 }

@@ -27,7 +27,7 @@ inspect:
   collector:
     enabled: false
     scheduling:
-      interval: 365d
+      interval: 10s
   server:
     partition:
       enabled: false

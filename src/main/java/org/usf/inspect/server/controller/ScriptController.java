@@ -23,7 +23,7 @@ import lombok.extern.slf4j.Slf4j;
 
 @Slf4j
 @RestController
-@RequestMapping(value = "script", produces = APPLICATION_JSON_VALUE)
+@RequestMapping(value = "script", produces = APPLICATION_JSON_VALUE) //move to api/v1/manage/parition
 @RequiredArgsConstructor
 public class ScriptController {
 
