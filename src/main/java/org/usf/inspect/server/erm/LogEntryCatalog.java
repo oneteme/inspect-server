@@ -32,7 +32,10 @@ public interface LogEntryCatalog extends DatasetCatalog<InspectStore> {
 	
 	@Bind(DH_STR)
 	ViewColumn start();
-	
+
+	@Bind(VA_ERR_TYP)
+	ViewColumn errType();
+
 	@Bind(CD_PRN_SES)
 	@Typed(UUID)
 	ViewColumn parent();
