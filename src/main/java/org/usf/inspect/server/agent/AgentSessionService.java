@@ -15,11 +15,12 @@ import java.util.concurrent.locks.ReentrantLock;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.JsonNode;
+
 
 import lombok.extern.slf4j.Slf4j;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 @Slf4j
 @Service
@@ -49,6 +50,16 @@ public class AgentSessionService {
 		} finally {
 			session.lock.unlock();
 		}
+	}
+
+	public void openPinnedSession(String sessionId, String initialPrompt) {
+		sessions.computeIfAbsent(sessionId, id -> {
+			SessionRecord session = createSession(id);
+			copilot.sendAndWait(id, initialPrompt);
+			session.messageCount.addAndGet(2);
+			session.pinned = true;
+			return session;
+		});
 	}
 
 	public boolean hasSession(String sessionId) {
@@ -113,7 +124,7 @@ public class AgentSessionService {
 	public void removeExpiredSessions() {
 		Instant cutoff = Instant.now().minus(properties.getSessionTtl());
 		sessions.values().stream()
-				.filter(session -> session.lastActivity.isBefore(cutoff))
+				.filter(session -> !session.pinned && session.lastActivity.isBefore(cutoff))
 				.forEach(session -> {
 					try {
 						session.lock.lock();
@@ -220,6 +231,7 @@ public class AgentSessionService {
 		private final ReentrantLock lock = new ReentrantLock();
 		private volatile Instant lastActivity = createdAt;
 		private final AtomicInteger messageCount = new AtomicInteger();
+		private volatile boolean pinned;
 
 		private SessionRecord(String id) {
 			this.id = id;

@@ -4,20 +4,21 @@ import static java.util.UUID.fromString;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
 import org.springframework.stereotype.Service;
-import org.usf.inspect.core.ExceptionTrace;
+import org.usf.inspect.ExceptionTrace;
 import org.usf.inspect.server.model.Session;
 import org.usf.inspect.server.model.wrapper.MainSessionWrapper;
 import org.usf.inspect.server.model.wrapper.RestSessionWrapper;
 import org.usf.inspect.server.service.RequestService;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 import lombok.RequiredArgsConstructor;
 
@@ -133,7 +134,7 @@ public class InspectAgentContextProvider {
 	private Map<String, Object> resolveRestSessionContext(String id) {
 		Map<String, Object> restApiCall = new LinkedHashMap<>(agentRequestService.getRestSession(fromString(id)));
 		restApiCall.put("rest_api_exceptions", agentRequestService.getExceptions(fromString(id)));
-		List<Map<String, Object>> subRequests = agentRequestService.getRestRequests(fromString(id));
+		List<Map<String, Object>> subRequests = new ArrayList<>(agentRequestService.getRestRequests(fromString(id)));
 		subRequests.addAll(agentRequestService.getDatabaseRequests(fromString(id)));
 		for (Map<String, Object> subRequest : subRequests) {
 			subRequest.put("request_exceptions", agentRequestService.getExceptions(fromString((String) subRequest.get("request_id"))));
@@ -194,11 +195,11 @@ public class InspectAgentContextProvider {
 	private Map<String, Object> summarizeException(ExceptionTrace exception) {
 		JsonNode serialized = mapper.valueToTree(exception);
 		Map<String, Object> summary = new LinkedHashMap<>();
-		serialized.fields().forEachRemaining(entry -> {
+		serialized.properties().forEach(entry -> {
 			String name = entry.getKey().toLowerCase(Locale.ROOT);
 			JsonNode value = entry.getValue();
-			if ((name.contains("type") || name.contains("message")) && value.isTextual()) {
-				summary.put(entry.getKey(), value.asText());
+			if ((name.contains("type") || name.contains("message")) && value.isString()) {
+				summary.put(entry.getKey(), value.asString());
 			} else if (name.contains("stack") && value.isArray()) {
 				summary.put(entry.getKey(), value);
 			}

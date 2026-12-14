@@ -27,6 +27,7 @@ import static java.sql.Timestamp.from;
 import static java.util.UUID.fromString;
 import static java.util.function.Function.identity;
 import static java.util.stream.Collectors.toMap;
+import static org.usf.inspect.server.JsonUtils.fromJson;
 import static org.usf.inspect.server.Utils.*;
 import static org.usf.inspect.util.ExecutorServiceWrapper.wrap;
 import static org.usf.jquery.core.Join.innerJoin;
@@ -112,7 +113,7 @@ public class RequestService {
         ExceptionCatalog exception = store.exception();
         var query = new QueryComposer()
                 .columns(exception.errType().as("errType"), exception.errMsg().as("errMsg"),
-                        exception.stacktrace().as("stacktrace"), exception.order().as("order"),
+                        exception.stacktrace().as("stacktrace"), exception.offset().as("order"),
                         exception.parent().as("parent"))
                 .criteria(exception.parent().eq(id));
         return store.execute(query.compose(store), toListMapper((rs, row) -> {

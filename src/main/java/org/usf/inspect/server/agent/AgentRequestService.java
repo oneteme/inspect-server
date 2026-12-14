@@ -3,8 +3,8 @@ package org.usf.inspect.server.agent;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
-import org.usf.inspect.core.ExceptionTrace;
-import org.usf.inspect.core.StackTraceRow;
+import org.usf.inspect.ExceptionTrace;
+import org.usf.inspect.StackTraceRow;
 import org.usf.inspect.server.erm.ExceptionCatalog;
 import org.usf.inspect.server.erm.InspectStore;
 import org.usf.inspect.server.erm.RestRequestCatalog;
@@ -124,14 +124,14 @@ public class AgentRequestService {
         var exception = store.exception();
         var query = new QueryComposer()
                 .columns(exception.errType(), exception.errMsg(),
-                        exception.stacktrace(), exception.order(),
+                        exception.stacktrace(),
                         exception.parent())
                 .criteria(exception.parent().eq(id));
         return store.execute(query.compose(store), toListMapper((rs, row) -> {
             Map<String, Object> mapException = new LinkedHashMap<>();
-            mapException.put("type", rs.getString("errType"));
+            //mapException.put("type", rs.getString("errType"));
             mapException.put("message", rs.getString("errMsg"));
-            mapException.put("stacktrace", fromJson(rs.getString("stacktrace"), StackTraceRow[].class));
+           // mapException.put("stacktrace", fromJson(rs.getString("stacktrace"), StackTraceRow[].class));
             return mapException;
         }));
     }
