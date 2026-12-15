@@ -24,7 +24,7 @@ spring:
     driver-class-name: org.h2.Driver
     hikari:
       minimum-idle: 1
-      maximum-pool-size: 5
+      maximum-pool-size: 10
   sql:
     init:
       mode: always
