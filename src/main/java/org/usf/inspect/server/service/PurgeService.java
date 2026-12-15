@@ -38,7 +38,6 @@ public class PurgeService {
 
     public void launchPurge() {
         log.info("------ Purge start ------");
-        RuntimeException error = null;
         try {
             var now = now().atStartOfDay().atZone(systemDefault()).toInstant();
             var scopes = purgeDao.selectLastApplicationInstances();
@@ -75,24 +74,18 @@ public class PurgeService {
             allOf(tasks.toArray(new CompletableFuture[0])).join();
         } catch (RuntimeException t) {
             log.error("Error during purge", t);
-            error = t;
+            throw t;
         } finally {
             try {
                 log.info("------ Purge finally ------");
                 purge().join();
             } catch (RuntimeException e) {
                 log.error("Error during purge", e);
-                if (isNull(error)) {
-                    error = e;
-                }
             } finally {
                 log.info("------ Purge vacuum ------");
                 vacuum().join();
             }
             log.info("------ Purge end ------");
-        }
-        if (nonNull(error)) {
-            throw error;
         }
     }
 
