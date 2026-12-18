@@ -121,6 +121,7 @@ public interface InspectStore extends StoreCatalog {
 		return Chainable.or(values, v-> switch(v){
 			case "5xx"-> ge(500);
 			case "4xx"-> ge(400).and(lt(500));
+			case "3xx"-> ge(300).and(lt(400));
 			case "2xx"-> ge(200).and(lt(300));
 			case "0xx"-> lt(100);
 			case "pending"-> isNull();
