@@ -1,17 +1,12 @@
 package org.usf.inspect.server.service;
 
-import static java.sql.Timestamp.from;
-import static java.time.LocalDate.now;
-import static java.time.ZoneId.systemDefault;
-import static java.util.Objects.isNull;
-import static java.util.Objects.nonNull;
-import static java.util.concurrent.CompletableFuture.allOf;
-import static java.util.concurrent.CompletableFuture.runAsync;
-import static org.usf.inspect.server.Utils.virtualThreadExecutor;
-//import static org.usf.inspect.server.Utils.*;
-import static org.usf.inspect.util.ExecutorServiceWrapper.wrap;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Service;
+import org.usf.inspect.server.dao.PurgeDao;
 
 import java.sql.Timestamp;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
@@ -20,11 +15,14 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
 import java.util.function.IntSupplier;
 
-import org.springframework.stereotype.Service;
-import org.usf.inspect.server.dao.PurgeDao;
+import static java.sql.Timestamp.from;
+import static java.time.LocalDate.now;
+import static java.time.ZoneId.systemDefault;
+import static java.util.concurrent.CompletableFuture.allOf;
+import static java.util.concurrent.CompletableFuture.runAsync;
+import static org.usf.inspect.server.Utils.virtualThreadExecutor;
+import static org.usf.inspect.util.ExecutorServiceWrapper.wrap;
 
-import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 
 @Slf4j
 @Service
@@ -39,7 +37,7 @@ public class PurgeService {
     public void launchPurge() {
         log.info("------ Purge start ------");
         try {
-            var now = now().atStartOfDay().atZone(systemDefault()).toInstant();
+            var now = now(Clock.systemDefaultZone()).atStartOfDay().atZone(systemDefault()).toInstant();
             var scopes = purgeDao.selectLastApplicationInstances();
             log.info("------ Purge ------ method=selected, label=Instance, rows={}", scopes.size());
 
@@ -109,7 +107,7 @@ public class PurgeService {
     }
 
     private CompletableFuture<Void> purge() {
-        var now = LocalDate.now();
+        var now = LocalDate.now(Clock.systemDefaultZone());
         return allOf(
                 //session
                 runAsync(runnablePurge(() -> purgeDao.purgeMainSession(now), "MainSession"), functionalExecutor),

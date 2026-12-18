@@ -11,9 +11,9 @@ import org.usf.jquery.mvc.StoreManager;
 
 import java.util.*;
 
+import static org.usf.inspect.server.erm.ViewRegistryConstant.*;
 import static org.usf.inspect.server.Utils.fromNullableTimestamp;
 import static org.usf.inspect.server.Utils.requireSingle;
-import static org.usf.inspect.server.mapper.Mappers.getExceptionInfoIfNotNull;
 import static org.usf.jquery.core.Join.innerJoin;
 
 @Slf4j
@@ -29,16 +29,16 @@ public class CompareService {
             if (name != null) {
                 request.setName(name);
             }
-            var requestExceptions = exceptions.get("request");
+            var requestExceptions = exceptions.get(REQUEST);
             if (!requestExceptions.isEmpty()) {
-                request.setException(requestExceptions.get(0));
+                request.setException(requestExceptions.getFirst());
             }
-            result.put("request", request);
+            result.put(REQUEST, request);
         }
         var session = getRestSessionById(id);
         if (session != null) {
-            session.setExceptions(exceptions.get("session"));
-            result.put("session", session);
+            session.setExceptions(exceptions.get(SESSION));
+            result.put(SESSION, session);
         }
 
         if(result.isEmpty()) {
@@ -63,7 +63,7 @@ public class CompareService {
                 .columns(restSession.apiName())
                 .joins(restSession.restRequest().getJoins())
                 .criterias(restRequest.id().eq(id));
-        return store.execute(v.compose(store), rs -> rs.next() ? rs.getString("apiName") : null);
+        return store.execute(v.compose(store), rs -> rs.next() ? rs.getString(COLUMN_API_NAME) : null);
     }
 
     private String getApiNameMainSessionById(UUID id) {
@@ -74,7 +74,7 @@ public class CompareService {
                 .columns(mainSession.name())
                 .joins(mainSession.restRequest().getJoins())
                 .criterias(restRequest.id().eq(id));
-        return store.execute(v.compose(store), rs -> rs.next() ? rs.getString("name") : null);
+        return store.execute(v.compose(store), rs -> rs.next() ? rs.getString(COLUMN_NAME) : null);
     }
 
     private Map<String, List<ExceptionTrace>> getExceptionTraceById(UUID id){
@@ -85,15 +85,15 @@ public class CompareService {
                 .criterias(exception.parent().eq(id));
         return store.execute(v.compose(store), rs -> {
             var exceptions = new HashMap<String, List<ExceptionTrace>>();
-            exceptions.put("session", new ArrayList<>());
-            exceptions.put("request", new ArrayList<>());
+            exceptions.put(SESSION, new ArrayList<>());
+            exceptions.put(REQUEST, new ArrayList<>());
             while (rs.next()) {
-                var exceptionTrace = new ExceptionTrace(rs.getString("errType"), rs.getString("errMsg"), null, null);
-                int traceType = rs.getInt("traceType");
+                var exceptionTrace = new ExceptionTrace(rs.getString(COLUMN_ERROR_TYPE), rs.getString(COLUMN_ERROR_MESSAGE), null, null);
+                int traceType = rs.getInt(COLUMN_TRACE_TYPE);
                 if (traceType == 2) {
-                    exceptions.get("session").add(exceptionTrace);
+                    exceptions.get(SESSION).add(exceptionTrace);
                 } else if (traceType == 10) {
-                    exceptions.get("request").add(exceptionTrace);
+                    exceptions.get(REQUEST).add(exceptionTrace);
                 }
             }
             return exceptions;
@@ -117,37 +117,37 @@ public class CompareService {
             var sessions = new ArrayList<RestSessionWrapper>();
             while (rs.next()) {
                 var session = new RestSessionWrapper();
-                session.setId(rs.getObject("id", UUID.class));
-                session.setMethod(rs.getString("method"));
-                session.setProtocol(rs.getString("protocol"));
-                session.setHost(rs.getString("host"));
-                session.setPort(rs.getInt("port"));
-                session.setPath(rs.getString("path"));
-                session.setQuery(rs.getString("query"));
-                session.setContentType(rs.getString("media"));
-                session.setAuthScheme(rs.getString("auth"));
-                session.setStatus(rs.getShort("status"));
-                session.setInDataSize(rs.getLong("sizeIn"));
-                session.setOutDataSize(rs.getLong("sizeOut"));
-                session.setInContentEncoding(rs.getString("contentEncodingIn"));
-                session.setOutContentEncoding(rs.getString("contentEncodingOut"));
-                session.setStart(fromNullableTimestamp(rs.getTimestamp("start")));
-                session.setEnd(fromNullableTimestamp(rs.getTimestamp("end")));
-                session.setThreadName(rs.getString("thread"));
-                session.setName(rs.getString("apiName"));
-                session.setUserAgent(rs.getString("userAgt"));
-                session.setUser(rs.getString("user"));
-                session.setInstanceId(rs.getObject("instanceEnv", UUID.class));
-                session.setCacheControl(rs.getString("cacheControl"));
-                session.setOs(rs.getString("os"));
-                session.setRe(rs.getString("re"));
-                session.setAddress(rs.getString("address"));
-                session.setAppName(rs.getString("appName"));
-                session.setRequestsMask(rs.getInt("mask"));
-                session.setBranch(rs.getString("branch"));
-                session.setHash(rs.getString("hash"));
-                session.setEnvironment(rs.getString("environement"));
-                session.setVersion(rs.getString("version"));
+                session.setId(rs.getObject(COLUMN_ID, UUID.class));
+                session.setMethod(rs.getString(COLUMN_METHOD));
+                session.setProtocol(rs.getString(COLUMN_PROTOCOL));
+                session.setHost(rs.getString(COLUMN_HOST));
+                session.setPort(rs.getInt(COLUMN_PORT));
+                session.setPath(rs.getString(COLUMN_PATH));
+                session.setQuery(rs.getString(COLUMN_QUERY));
+                session.setContentType(rs.getString(COLUMN_MEDIA));
+                session.setAuthScheme(rs.getString(COLUMN_AUTH));
+                session.setStatus(rs.getShort(COLUMN_STATUS));
+                session.setInDataSize(rs.getLong(COLUMN_SIZE_IN));
+                session.setOutDataSize(rs.getLong(COLUMN_SIZE_OUT));
+                session.setInContentEncoding(rs.getString(COLUMN_CONTENT_ENCODING_IN));
+                session.setOutContentEncoding(rs.getString(COLUMN_CONTENT_ENCODING_OUT));
+                session.setStart(fromNullableTimestamp(rs.getTimestamp(COLUMN_START)));
+                session.setEnd(fromNullableTimestamp(rs.getTimestamp(COLUMN_END)));
+                session.setThreadName(rs.getString(COLUMN_THREAD));
+                session.setName(rs.getString(COLUMN_API_NAME));
+                session.setUserAgent(rs.getString(COLUMN_USER_AGENT));
+                session.setUser(rs.getString(COLUMN_USER));
+                session.setInstanceId(rs.getObject(COLUMN_INSTANCE_ENV, UUID.class));
+                session.setCacheControl(rs.getString(COLUMN_CACHE_CONTROL));
+                session.setOs(rs.getString(COLUMN_OS));
+                session.setRe(rs.getString(COLUMN_RE));
+                session.setAddress(rs.getString(COLUMN_ADDRESS));
+                session.setAppName(rs.getString(COLUMN_APP_NAME));
+                session.setRequestsMask(rs.getInt(COLUMN_MASK));
+                session.setBranch(rs.getString(COLUMN_BRANCH));
+                session.setHash(rs.getString(COLUMN_HASH));
+                session.setEnvironment(rs.getString(COLUMN_ENVIRONEMENT));
+                session.setVersion(rs.getString(COLUMN_VERSION));
                 sessions.add(session);
             }
             return sessions;
@@ -169,34 +169,34 @@ public class CompareService {
         return store.execute(v.compose(store), rs -> {
             if(rs.next()) {
                 var request = new RestRequestWrapper();
-                request.setSessionId(rs.getObject("parent", UUID.class));
-                request.setId(rs.getObject("id", UUID.class));
-                request.setProtocol(rs.getString("protocol"));
-                request.setHost(rs.getString("host"));
-                request.setPort(rs.getInt("port"));
-                request.setPath(rs.getString("path"));
-                request.setQuery(rs.getString("query"));
-                request.setMethod(rs.getString("method"));
-                request.setStatus(rs.getShort("status"));
-                request.setInDataSize(rs.getLong("sizeIn"));
-                request.setOutDataSize(rs.getLong("sizeOut"));
-                request.setInContentEncoding(rs.getString("contentEncodingIn"));
-                request.setOutContentEncoding(rs.getString("contentEncodingOut"));
-                request.setStart(fromNullableTimestamp(rs.getTimestamp("start")));
-                request.setEnd(fromNullableTimestamp(rs.getTimestamp("end")));
-                request.setThreadName(rs.getString("thread"));
-                request.setLinked(rs.getBoolean("linked"));
-                request.setAuthScheme(rs.getString("auth"));
-                request.setOs(rs.getString("os"));
-                request.setRe(rs.getString("re"));
-                request.setAddress(rs.getString("address"));
-                request.setAppName(rs.getString("appName"));
-                request.setBodyContent(rs.getString("bodyContent"));
-                request.setBranch(rs.getString("branch"));
-                request.setHash(rs.getString("hash"));
-                request.setEnvironment(rs.getString("environement"));
-                request.setVersion(rs.getString("version"));
-                request.setUser(rs.getString("user"));
+                request.setSessionId(rs.getObject(COLUMN_PARENT, UUID.class));
+                request.setId(rs.getObject(COLUMN_ID, UUID.class));
+                request.setProtocol(rs.getString(COLUMN_PROTOCOL));
+                request.setHost(rs.getString(COLUMN_HOST));
+                request.setPort(rs.getInt(COLUMN_PORT));
+                request.setPath(rs.getString(COLUMN_PATH));
+                request.setQuery(rs.getString(COLUMN_QUERY));
+                request.setMethod(rs.getString(COLUMN_METHOD));
+                request.setStatus(rs.getShort(COLUMN_STATUS));
+                request.setInDataSize(rs.getLong(COLUMN_SIZE_IN));
+                request.setOutDataSize(rs.getLong(COLUMN_SIZE_OUT));
+                request.setInContentEncoding(rs.getString(COLUMN_CONTENT_ENCODING_IN));
+                request.setOutContentEncoding(rs.getString(COLUMN_CONTENT_ENCODING_OUT));
+                request.setStart(fromNullableTimestamp(rs.getTimestamp(COLUMN_START)));
+                request.setEnd(fromNullableTimestamp(rs.getTimestamp(COLUMN_END)));
+                request.setThreadName(rs.getString(COLUMN_THREAD));
+                request.setLinked(rs.getBoolean(COLUMN_LINKED));
+                request.setAuthScheme(rs.getString(COLUMN_AUTH));
+                request.setOs(rs.getString(COLUMN_OS));
+                request.setRe(rs.getString(COLUMN_RE));
+                request.setAddress(rs.getString(COLUMN_ADDRESS));
+                request.setAppName(rs.getString(COLUMN_APP_NAME));
+                request.setBodyContent(rs.getString(COLUMN_BODY_CONTENT));
+                request.setBranch(rs.getString(COLUMN_BRANCH));
+                request.setHash(rs.getString(COLUMN_HASH));
+                request.setEnvironment(rs.getString(COLUMN_ENVIRONEMENT));
+                request.setVersion(rs.getString(COLUMN_VERSION));
+                request.setUser(rs.getString(COLUMN_USER));
 
                 if(rs.next()) {
                     log.warn("multiple rest request error found for id: {}", id);
