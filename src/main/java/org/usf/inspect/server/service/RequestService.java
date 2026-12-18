@@ -9,6 +9,7 @@ import org.usf.inspect.StackTraceRow;
 import org.usf.inspect.server.Utils;
 import org.usf.inspect.server.dao.RequestDao;
 import org.usf.inspect.server.erm.*;
+import org.usf.inspect.server.mapper.Mappers;
 import org.usf.inspect.server.model.Architecture;
 import org.usf.inspect.server.model.RequestType;
 import org.usf.inspect.server.model.Session;
@@ -24,6 +25,7 @@ import java.time.Instant;
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
+import java.util.function.Supplier;
 
 import static java.sql.Timestamp.from;
 import static java.util.UUID.fromString;
@@ -43,21 +45,20 @@ public class RequestService {
     private final ExecutorService executorService = wrap(virtualThreadExecutor("inspect-tree", 10));
 
     public Session getMainTree(UUID id)  {
-        var session = requireSingle(getMainSessions(id));
-        if(session != null) {
-            updateSessionsForTree(dao.selectChildsById(id, session.getStart()), session);
-            return session;
-        }
-        throw new NoSuchElementException("no main session found");
+        return getTree(id, () -> requireSingle(getMainSessions(id)), "no main session found");
     }
 
     public Session getRestTree(UUID id)  {
-        var session = requireSingle(getRestSessions(Collections.singletonList(id),null));
+        return getTree(id, () -> requireSingle(getRestSessions(Collections.singletonList(id), null)), "no rest session found");
+    }
+
+    private Session getTree(UUID id, Supplier<Session> sessionSupplier, String errorMessage)  {
+        var session = sessionSupplier.get();
         if(session != null) {
             updateSessionsForTree(dao.selectChildsById(id, session.getStart()), session);
             return session;
         }
-        throw new NoSuchElementException("no rest session found");
+        throw new NoSuchElementException(errorMessage);
     }
 
     public List<Architecture> createArchitecture(Instant start, Instant end, String[] namespaces){
@@ -91,10 +92,10 @@ public class RequestService {
                 );
         var q2 = new QueryComposer()
                 .columns(
-                        ftpRequest.host().as("name"), Column.constant("").as("schema"),
+                        ftpRequest.host().as("name"), Column.constant("").as(COLUMN_SCHEMA),
                         instance.appName(),
-                        Column.constant("FTP").as("type"),
-                        Column.constant("REST").as("source")
+                        Column.constant("FTP").as(COLUMN_TYPE),
+                        Column.constant("REST").as(COLUMN_SOURCE)
                 )
                 .distinct(true)
                 .joins(restSession.instance().getJoins())
@@ -109,10 +110,10 @@ public class RequestService {
                 .compose(store).asUnion(true);
         var q3 =  new QueryComposer()
                 .columns(
-                        smtpRequest.host().as("name"), Column.constant("").as("schema"),
+                        smtpRequest.host().as("name"), Column.constant("").as(COLUMN_SCHEMA),
                         instance.appName(),
-                        Column.constant("SMTP").as("type"),
-                        Column.constant("REST").as("source")
+                        Column.constant("SMTP").as(COLUMN_TYPE),
+                        Column.constant("REST").as(COLUMN_SOURCE)
                 )
                 .distinct(true)
                 .joins(restSession.instance().getJoins())
@@ -126,10 +127,10 @@ public class RequestService {
                 ).compose(store).asUnion(true);
         var q4 = new QueryComposer()
                 .columns(
-                        ldapRequest.host().as("name"), Column.constant("").as("schema"),
+                        ldapRequest.host().as("name"), Column.constant("").as(COLUMN_SCHEMA),
                         instance.appName(),
-                        Column.constant("LDAP").as("type"),
-                        Column.constant("REST").as("source")
+                        Column.constant("LDAP").as(COLUMN_TYPE),
+                        Column.constant("REST").as(COLUMN_SOURCE)
                 )
                 .distinct(true)
                 .joins(
@@ -146,10 +147,10 @@ public class RequestService {
                 ).compose(store).asUnion(true);
         var q5 = new QueryComposer()
                 .columns(
-                        instanceFork.appName().as("name"), Column.constant("").as("schema"),
+                        instanceFork.appName().as("name"), Column.constant("").as(COLUMN_SCHEMA),
                         instance.appName(),
-                        Column.constant("REST").as("type"),
-                        Column.constant("REST").as("source")
+                        Column.constant("REST").as(COLUMN_TYPE),
+                        Column.constant("REST").as(COLUMN_SOURCE)
                 )
                 .distinct(true)
                 .joins(
@@ -166,10 +167,10 @@ public class RequestService {
                 ).compose(store).asUnion(true);
         var q6 = new QueryComposer()
                 .columns(
-                        instanceFork.appName().as("name"), Column.constant("").as("schema"),
+                        instanceFork.appName().as(COLUMN_NAME), Column.constant("").as(COLUMN_SCHEMA),
                         instance.appName(),
-                        Column.constant("VIEW").as("type"),
-                        mainSession.type().as("source")
+                        Column.constant("VIEW").as(COLUMN_TYPE),
+                        mainSession.type().as(COLUMN_SOURCE)
                 )
                 .distinct(true)
                 .joins(
@@ -234,7 +235,7 @@ public class RequestService {
                 rs -> rs.next() ? rs.getString(restSession.id().getTag()) : null
             );
             if (res != null) {
-                return Map.of("id", res, "type", "rest");
+                return Map.of("id", res, COLUMN_TYPE, "rest");
             }
 
             MainSessionCatalog mainSession = store.mainSession();
@@ -244,7 +245,7 @@ public class RequestService {
                     .criteria(mainSession.id().eq(fromString(prnt)))
                     .compose(store),
                 rs -> rs.next()
-                    ? Map.of("id", rs.getString(mainSession.id().getTag()), "type", rs.getString(mainSession.type().getTag()))
+                    ? Map.of("id", rs.getString(mainSession.id().getTag()), COLUMN_TYPE, rs.getString(mainSession.type().getTag()))
                     : Collections.emptyMap()
             );
         }
@@ -639,10 +640,7 @@ public class RequestService {
     }
 
     public static ExceptionTrace getExceptionInfoIfNotNull(String className, String message, StackTraceRow[] stackTraceRows) {
-        if(className != null || message != null) {
-            return new ExceptionTrace(className, message, stackTraceRows, null);
-        }
-        return null;
+        return Mappers.getExceptionInfoIfNotNull(className, message, stackTraceRows);
     }
 
     public List<Map<String, Object>> getDatabaseSize() {
