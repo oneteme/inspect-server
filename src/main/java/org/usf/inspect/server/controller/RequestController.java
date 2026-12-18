@@ -78,9 +78,9 @@ public class RequestController {
     @GetMapping("request/{type}/hosts")
     public Collection<String> getRequestHosts(
             @PathVariable String type,
-            @RequestParam(name = "namespace") String namespace,
-            @RequestParam(name = "start") @Validate(Condition.INSTANT) Instant start,
-            @RequestParam(name = "end") @Validate(Condition.INSTANT) Instant end)  {
+            @RequestParam(name = NAMESPACE) String namespace,
+            @RequestParam(name = START) @Validate(Condition.INSTANT) Instant start,
+            @RequestParam(name = END) @Validate(Condition.INSTANT) Instant end)  {
         RequestType requestTable;
         try {
             requestTable = RequestType.valueOf(type);
@@ -174,7 +174,7 @@ public class RequestController {
     @QueryTemplate(dataset = "exception",
             view = EXCEPTION_ROW_MAPPER,
             select = "err_type,err_msg,stacktrace,order,parent",
-            order = "order")
+            order = ORDER)
     public Collection<ExceptionTrace> fetchExceptionsBySession(
             MvcRequest mvc,
             @PathVariable String sessionId) {
@@ -222,11 +222,11 @@ public class RequestController {
             view = MAIN_SESSION_ROW_MAPPER,
             select = "id,type,name,start,end,user,location,status,instance.address,instance.app_name",
             join = "instance",
-            order = "start",
-            ignore = "namespace")
+            order = START,
+            ignore = NAMESPACE)
     public Collection<MainSessionDto> fetchMainSessions(
             MvcRequest mvc,
-            @RequestParam(name = "namespace") String namespace
+            @RequestParam(name = NAMESPACE) String namespace
     )  {
         var store = mvc.getStore().unwrap(InspectStore.class);
         mvc.getComposer().criteria(store.instance().namespace().eq(namespace));
@@ -302,11 +302,11 @@ public class RequestController {
             view = REST_SESSION_ROW_MAPPER,
             select = "id,api_name,method,protocol,path,query,status,start,end,user,instance.app_name",
             join = "instance",
-            order = "start",
-            ignore = "namespace")
+            order = START,
+            ignore = NAMESPACE)
     public Collection<RestSessionDto> fetchRestSessions(
             MvcRequest mvc,
-            @RequestParam(name = "namespace") String namespace
+            @RequestParam(name = NAMESPACE) String namespace
     )  {
         var store = mvc.getStore().unwrap(InspectStore.class);
         mvc.getComposer().criteria(store.instance().namespace().eq(namespace));
@@ -335,7 +335,7 @@ public class RequestController {
     @QueryTemplate(dataset = "rest_session_stage",
             view = REST_SESSION_STAGE_ROW_MAPPER,
             select = "name,order,start,end,parent",
-            order = "order")
+            order = ORDER)
     public Collection<HttpSessionStage> fetchRestSessionStages (
             MvcRequest mvc,
             @PathVariable String sessionId) {
@@ -376,7 +376,7 @@ public class RequestController {
     @QueryTemplate(dataset = "rest_request",
             view = REST_REQUEST_ROW_MAPPER,
             select = "id,protocol,host,path,query,method,status,start,end,thread,user,body_content,linked,parent",
-            order = "start")
+            order = START)
     public Collection<RestRequestDto> fetchRestRequestsBySession(
             MvcRequest mvc,
             @PathVariable String sessionId){
@@ -391,7 +391,7 @@ public class RequestController {
     @QueryTemplate(dataset = "local_request",
             view = LOCAL_REQUEST_ROW_MAPPER,
             select = "id,name,location,start,end,user,thread,type,status",
-            order = "start")
+            order = START)
     public Collection<LocalRequest> fetchLocalRequests(
             MvcRequest mvc,
             @PathVariable String sessionId)  {
@@ -406,7 +406,7 @@ public class RequestController {
     @QueryTemplate(dataset = "database_request",
             view = DATABASE_REQUEST_ROW_MAPPER,
             select = "id,host,db,db_name,start,end,user,thread,command,schema,parent,status",
-            order = "start")
+            order = START)
     public Collection<DatabaseRequestDto> fetchDatabaseRequestsBySession(
             MvcRequest mvc,
             @PathVariable String sessionId) {
@@ -421,7 +421,7 @@ public class RequestController {
     @QueryTemplate(dataset = "ftp_request",
             view = FTP_REQUEST_ROW_MAPPER,
             select = "id,host,start,end,thread,user,command,parent,status",
-            order = "start")
+            order = START)
     public Collection<FtpRequestDto> fetchFtpRequestsBySession(
             MvcRequest mvc,
             @PathVariable String sessionId) {
@@ -436,7 +436,7 @@ public class RequestController {
     @QueryTemplate(dataset = "smtp_request",
             view = SMTP_REQUEST_ROW_MAPPER,
             select = "id,host,start,end,thread,user,command,parent,status",
-            order = "start")
+            order = START)
     public Collection<MailRequestDto> fetchSmtpRequestsBySession(
             MvcRequest mvc,
             @PathVariable String sessionId){
@@ -451,7 +451,7 @@ public class RequestController {
     @QueryTemplate(dataset = "ldap_request",
             view = LDAP_REQUEST_ROW_MAPPER,
             select = "id,host,start,end,thread,user,command,parent,status",
-            order = "start")
+            order = START)
     public Collection<DirectoryRequestDto> fetchLdapRequestsBySession(
             MvcRequest mvc,
             @PathVariable String sessionId){
@@ -475,11 +475,11 @@ public class RequestController {
             view = REST_REQUEST_ROW_MAPPER,
             select = "id,protocol,host,path,query,method,status,start,end,thread,user,body_content,linked,parent",
             join = "instance",
-            order = "start",
-            ignore = "namespace")
+            order = START,
+            ignore = NAMESPACE)
     public Collection<RestRequestDto> fetchRestRequests(
             MvcRequest mvc,
-            @RequestParam(name = "namespace") String namespace
+            @RequestParam(name = NAMESPACE) String namespace
     )  {
         var store = mvc.getStore().unwrap(InspectStore.class);
         mvc.getComposer().criteria(store.instance().namespace().eq(namespace));
@@ -513,7 +513,7 @@ public class RequestController {
             view = REST_REQUEST_STAGE_ROW_MAPPER,
             select = "name,order,start,end,parent,exception.err_type,exception.err_msg,exception.stacktrace",
             join = "exception",
-            order = "order")
+            order = ORDER)
     public Collection<HttpRequestStage> fetchRestRequestStages (
             MvcRequest mvc,
             @PathVariable String requestId) {
@@ -530,11 +530,11 @@ public class RequestController {
             view = DATABASE_REQUEST_ROW_MAPPER,
             select = "id,host,db,db_name,status,start,end,user,thread,command,schema,parent",
             join = "instance",
-            order = "start",
-            ignore = "namespace")
+            order = START,
+            ignore = NAMESPACE)
     public Collection<DatabaseRequestDto> fetchDatabaseRequests(
             MvcRequest mvc,
-            @RequestParam(name = "namespace") String namespace
+            @RequestParam(name = NAMESPACE) String namespace
     )  {
         var store = mvc.getStore().unwrap(InspectStore.class);
         mvc.getComposer().criteria(store.instance().namespace().eq(namespace));
@@ -568,7 +568,7 @@ public class RequestController {
             view = DATABASE_REQUEST_STAGE_ROW_MAPPER,
             select = "name,order,start,end,command,payload,exception.err_type,exception.err_msg,exception.stacktrace,parent",
             join = "exception",
-            order = "order")
+            order = ORDER)
     public Collection<DatabaseRequestStage> fetchDatabaseRequestStages(
             MvcRequest mvc,
             @PathVariable String requestId) {
@@ -585,11 +585,11 @@ public class RequestController {
             view = FTP_REQUEST_ROW_MAPPER,
             select = "id,host,status,start,end,thread,user,command,parent,status",
             join = "instance",
-            order = "start",
-            ignore = "namespace")
+            order = START,
+            ignore = NAMESPACE)
     public Collection<FtpRequestDto> fetchFtpRequests(
             MvcRequest mvc,
-            @RequestParam(name = "namespace") String namespace
+            @RequestParam(name = NAMESPACE) String namespace
     )  {
         var store = mvc.getStore().unwrap(InspectStore.class);
         mvc.getComposer().criteria(store.instance().namespace().eq(namespace));
@@ -623,7 +623,7 @@ public class RequestController {
             view = FTP_REQUEST_STAGE_ROW_MAPPER,
             select = "name,order,start,end,command,payload,exception.err_type,exception.err_msg,exception.stacktrace,parent",
             join = "exception",
-            order = "order")
+            order = ORDER)
     public Collection<FtpRequestStage> fetchFtpRequestStages(
             MvcRequest mvc,
             @PathVariable String requestId) {
@@ -640,11 +640,11 @@ public class RequestController {
             view = SMTP_REQUEST_ROW_MAPPER,
             select = "id,host,status,start,end,thread,user,command,parent",
             join = "instance",
-            order = "start",
-            ignore = "namespace")
+            order = START,
+            ignore = NAMESPACE)
     public Collection<MailRequestDto> fetchSmtpRequests(
             MvcRequest mvc,
-            @RequestParam(name = "namespace") String namespace
+            @RequestParam(name = NAMESPACE) String namespace
     )  {
         var store = mvc.getStore().unwrap(InspectStore.class);
         mvc.getComposer().criteria(store.instance().namespace().eq(namespace));
@@ -678,7 +678,7 @@ public class RequestController {
             view = SMTP_REQUEST_STAGE_ROW_MAPPER,
             select = "name,order,start,command,end,exception.err_type,exception.err_msg,exception.stacktrace,parent",
             join = "exception",
-            order = "order")
+            order = ORDER)
     public Collection<MailRequestStage> fetchSmtpRequestStages(
             MvcRequest mvc,
             @PathVariable String requestId) {
@@ -709,11 +709,11 @@ public class RequestController {
             view = LDAP_REQUEST_ROW_MAPPER,
             select = "id,host,status,start,end,thread,user,command,parent,status",
             join = "instance",
-            order = "start",
-            ignore = "namespace")
+            order = START,
+            ignore = NAMESPACE)
     public Collection<DirectoryRequestDto> fetchLdapRequests(
             MvcRequest mvc,
-            @RequestParam(name = "namespace") String namespace
+            @RequestParam(name = NAMESPACE) String namespace
     )  {
         var store = mvc.getStore().unwrap(InspectStore.class);
         mvc.getComposer().criteria(store.instance().namespace().eq(namespace));
@@ -748,7 +748,7 @@ public class RequestController {
             view = LDAP_REQUEST_STAGE_ROW_MAPPER,
             select = "name,order,start,end,command,payload,exception.err_type,exception.err_msg,exception.stacktrace,parent",
             join = "exception",
-            order = "order")
+            order = ORDER)
     public Collection<DirectoryRequestStage> fetchLdapRequestStages(
             MvcRequest mvc,
             @PathVariable String requestId) {
@@ -760,9 +760,9 @@ public class RequestController {
 
     @GetMapping("architecture")
     public ResponseEntity<Collection<Architecture>> getArchitecture(
-            @RequestParam(name = "start") @Validate(Condition.INSTANT) Instant start,
-            @RequestParam(name = "end") @Validate(Condition.INSTANT) Instant end,
-            @RequestParam(name = "namespace") @Validate(Condition.NOT_EMPTY) String[] namespaces
+            @RequestParam(name = START) @Validate(Condition.INSTANT) Instant start,
+            @RequestParam(name = END) @Validate(Condition.INSTANT) Instant end,
+            @RequestParam(name = NAMESPACE) @Validate(Condition.NOT_EMPTY) String[] namespaces
     )  {
         var result = requestService.createArchitecture(start, end, namespaces);
         if (end != null && end.isBefore(Instant.now().truncatedTo(java.time.temporal.ChronoUnit.DAYS))) {
@@ -774,9 +774,9 @@ public class RequestController {
     @GetMapping("request/jdbc/schema")
     public Collection<String> getRequestSchema(
             @RequestParam(name = "host") String host,
-            @RequestParam(name = "namespace") String namespace,
-            @RequestParam(name = "start") @Validate(Condition.INSTANT) Instant start,
-            @RequestParam(name = "end") @Validate(Condition.INSTANT) Instant end)  {
+            @RequestParam(name = NAMESPACE) String namespace,
+            @RequestParam(name = START) @Validate(Condition.INSTANT) Instant start,
+            @RequestParam(name = END) @Validate(Condition.INSTANT) Instant end)  {
 
         return requestService.getRequestSchema(namespace, start, end, host);
     }
@@ -786,7 +786,7 @@ public class RequestController {
     @QueryTemplate(dataset = "session_event",
             view = SESSION_EVENT_ROW_MAPPER,
             select = "start,type,value,scope,location,sessionId",
-            order = "start")
+            order = START)
     public Collection<SessionEvent> getUserActions(
             MvcRequest mvc,
             @PathVariable String sessionId) {
@@ -819,12 +819,12 @@ public class RequestController {
             view = SESSION_EVENT_ROW_MAPPER,
             select = "id,name,start,end,location,session_event.type:type,session_event.start:session_start,session_event.value:value,session_event.location:event_location,session_event.scope:scope,session_event.sessionId",
             join = "session_event",
-            order = "main_session.start,session_event.start", ignore = {"date", "end"})
+            order = "main_session.start,session_event.start", ignore = {"date", END})
     public Collection<SessionEventDto> getUserActionsByInstance(
             MvcRequest mvc,
             @PathVariable(name = "instanceId") UUID instanceId,
-            @RequestParam(name = "date") @Validate(Condition.INSTANT) Instant date,
-            @RequestParam(name = "end", required = false) @Validate(Condition.INSTANT) Instant end
+            @RequestParam(name = START) @Validate(Condition.INSTANT) Instant date,
+            @RequestParam(name = END, required = false) @Validate(Condition.INSTANT) Instant end
     ) {
         if (end != null && !date.isBefore(end)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La date de debut doit preceder la date de fin");
@@ -873,7 +873,7 @@ public class RequestController {
             view = SESSION_EVENT_MAPPER,
             select = "start,type,value,sessionId,instance.namespace,instance.app_name",
             join = "instance",
-            order = "start")
+            order = START)
     public Collection<SessionEventDto> fetchSessionEvents(
             MvcRequest mvc
     )  {
