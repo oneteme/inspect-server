@@ -9,6 +9,7 @@ import org.usf.inspect.StackTraceRow;
 import org.usf.inspect.server.Utils;
 import org.usf.inspect.server.dao.RequestDao;
 import org.usf.inspect.server.erm.*;
+import org.usf.inspect.server.mapper.Mappers;
 import org.usf.inspect.server.model.Architecture;
 import org.usf.inspect.server.model.RequestType;
 import org.usf.inspect.server.model.Session;
@@ -18,10 +19,13 @@ import org.usf.jquery.core.QueryComposer;
 import org.usf.jquery.core.ViewColumn;
 import org.usf.jquery.mvc.StoreManager;
 
+import static org.usf.inspect.server.erm.ViewRegistryConstant.*;
+
 import java.time.Instant;
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
+import java.util.function.Supplier;
 
 import static java.sql.Timestamp.from;
 import static java.util.UUID.fromString;
@@ -41,21 +45,20 @@ public class RequestService {
     private final ExecutorService executorService = wrap(virtualThreadExecutor("inspect-tree", 10));
 
     public Session getMainTree(UUID id)  {
-        var session = requireSingle(getMainSessions(id));
-        if(session != null) {
-            updateSessionsForTree(dao.selectChildsById(id, session.getStart()), session);
-            return session;
-        }
-        throw new NoSuchElementException("no main session found");
+        return getTree(id, () -> requireSingle(getMainSessions(id)), "no main session found");
     }
 
     public Session getRestTree(UUID id)  {
-        var session = requireSingle(getRestSessions(Collections.singletonList(id),null));
+        return getTree(id, () -> requireSingle(getRestSessions(Collections.singletonList(id), null)), "no rest session found");
+    }
+
+    private Session getTree(UUID id, Supplier<Session> sessionSupplier, String errorMessage)  {
+        var session = sessionSupplier.get();
         if(session != null) {
             updateSessionsForTree(dao.selectChildsById(id, session.getStart()), session);
             return session;
         }
-        throw new NoSuchElementException("no rest session found");
+        throw new NoSuchElementException(errorMessage);
     }
 
     public List<Architecture> createArchitecture(Instant start, Instant end, String[] namespaces){
@@ -72,10 +75,10 @@ public class RequestService {
         InstanceCatalog instanceFork = (InstanceCatalog) store.instance().mirror();
         var q = new QueryComposer()
                 .columns(
-                        databaseRequest.db().as("name"), databaseRequest.schema().as("schema"),
+                        databaseRequest.db().as(COLUMN_NAME), databaseRequest.schema().as(COLUMN_SCHEMA),
                         instance.appName(),
-                        Column.constant("JDBC").as("type"),
-                        Column.constant("REST").as("source")
+                        Column.constant("JDBC").as(COLUMN_TYPE),
+                        Column.constant("REST").as(COLUMN_SOURCE)
                 )
                 .distinct(true)
                 .joins(restSession.instance().getJoins())
@@ -89,10 +92,10 @@ public class RequestService {
                 );
         var q2 = new QueryComposer()
                 .columns(
-                        ftpRequest.host().as("name"), Column.constant("").as("schema"),
+                        ftpRequest.host().as("name"), Column.constant("").as(COLUMN_SCHEMA),
                         instance.appName(),
-                        Column.constant("FTP").as("type"),
-                        Column.constant("REST").as("source")
+                        Column.constant("FTP").as(COLUMN_TYPE),
+                        Column.constant("REST").as(COLUMN_SOURCE)
                 )
                 .distinct(true)
                 .joins(restSession.instance().getJoins())
@@ -107,10 +110,10 @@ public class RequestService {
                 .compose(store).asUnion(true);
         var q3 =  new QueryComposer()
                 .columns(
-                        smtpRequest.host().as("name"), Column.constant("").as("schema"),
+                        smtpRequest.host().as("name"), Column.constant("").as(COLUMN_SCHEMA),
                         instance.appName(),
-                        Column.constant("SMTP").as("type"),
-                        Column.constant("REST").as("source")
+                        Column.constant("SMTP").as(COLUMN_TYPE),
+                        Column.constant("REST").as(COLUMN_SOURCE)
                 )
                 .distinct(true)
                 .joins(restSession.instance().getJoins())
@@ -124,10 +127,10 @@ public class RequestService {
                 ).compose(store).asUnion(true);
         var q4 = new QueryComposer()
                 .columns(
-                        ldapRequest.host().as("name"), Column.constant("").as("schema"),
+                        ldapRequest.host().as("name"), Column.constant("").as(COLUMN_SCHEMA),
                         instance.appName(),
-                        Column.constant("LDAP").as("type"),
-                        Column.constant("REST").as("source")
+                        Column.constant("LDAP").as(COLUMN_TYPE),
+                        Column.constant("REST").as(COLUMN_SOURCE)
                 )
                 .distinct(true)
                 .joins(
@@ -144,10 +147,10 @@ public class RequestService {
                 ).compose(store).asUnion(true);
         var q5 = new QueryComposer()
                 .columns(
-                        instanceFork.appName().as("name"), Column.constant("").as("schema"),
+                        instanceFork.appName().as("name"), Column.constant("").as(COLUMN_SCHEMA),
                         instance.appName(),
-                        Column.constant("REST").as("type"),
-                        Column.constant("REST").as("source")
+                        Column.constant("REST").as(COLUMN_TYPE),
+                        Column.constant("REST").as(COLUMN_SOURCE)
                 )
                 .distinct(true)
                 .joins(
@@ -164,10 +167,10 @@ public class RequestService {
                 ).compose(store).asUnion(true);
         var q6 = new QueryComposer()
                 .columns(
-                        instanceFork.appName().as("name"), Column.constant("").as("schema"),
+                        instanceFork.appName().as(COLUMN_NAME), Column.constant("").as(COLUMN_SCHEMA),
                         instance.appName(),
-                        Column.constant("VIEW").as("type"),
-                        mainSession.type().as("source")
+                        Column.constant("VIEW").as(COLUMN_TYPE),
+                        mainSession.type().as(COLUMN_SOURCE)
                 )
                 .distinct(true)
                 .joins(
@@ -187,14 +190,14 @@ public class RequestService {
             Map<String, List<Architecture>> map = new HashMap<>();
             Map<String, String> sourceMap = new HashMap<>();
             while(rs.next()) {
-                var key = rs.getString("appName");
-                var type = rs.getString("type");
-                var source = rs.getString("source");
+                var key = rs.getString(COLUMN_APP_NAME);
+                var type = rs.getString(COLUMN_TYPE);
+                var source = rs.getString(COLUMN_SOURCE);
                 if(!map.containsKey(key)) {
                     map.put(key, new ArrayList<>());
                     sourceMap.put(key, source);
                 }
-                map.get(key).add(new Architecture(rs.getString("name"), rs.getString("schema"), type, null));
+                map.get(key).add(new Architecture(rs.getString(COLUMN_NAME), rs.getString(COLUMN_SCHEMA), type, null));
             }
             return map.entrySet().stream().map(entry -> new Architecture(entry.getKey(), null, sourceMap.get(entry.getKey()), entry.getValue())).toList();
         });
@@ -232,7 +235,7 @@ public class RequestService {
                 rs -> rs.next() ? rs.getString(restSession.id().getTag()) : null
             );
             if (res != null) {
-                return Map.of("id", res, "type", "rest");
+                return Map.of("id", res, COLUMN_TYPE, "rest");
             }
 
             MainSessionCatalog mainSession = store.mainSession();
@@ -242,7 +245,7 @@ public class RequestService {
                     .criteria(mainSession.id().eq(fromString(prnt)))
                     .compose(store),
                 rs -> rs.next()
-                    ? Map.of("id", rs.getString(mainSession.id().getTag()), "type", rs.getString(mainSession.type().getTag()))
+                    ? Map.of("id", rs.getString(mainSession.id().getTag()), COLUMN_TYPE, rs.getString(mainSession.type().getTag()))
                     : Collections.emptyMap()
             );
         }
@@ -306,33 +309,33 @@ public class RequestService {
             List<Session> sessions = new ArrayList<>();
             while (rs.next()) {
                 RestSessionWrapper session = new RestSessionWrapper();
-                session.setId(rs.getObject("id", UUID.class));
-                session.setMethod(rs.getString("method"));
-                session.setProtocol(rs.getString("protocol"));
-                session.setHost(rs.getString("host"));
-                session.setPort(rs.getInt("port"));
-                session.setPath(rs.getString("path"));
-                session.setQuery(rs.getString("query"));
-                session.setContentType((rs.getString("media")));
-                session.setAuthScheme((rs.getString("auth")));
-                session.setStatus(rs.getShort("status"));
-                session.setInDataSize(rs.getLong("sizeIn"));
-                session.setOutDataSize(rs.getLong("sizeOut"));
-                session.setInContentEncoding(rs.getString("contentEncodingIn"));
-                session.setOutContentEncoding(rs.getString("contentEncodingOut"));
-                session.setStart(fromNullableTimestamp(rs.getTimestamp("start")));
-                session.setEnd(fromNullableTimestamp(rs.getTimestamp("end")));
-                session.setThreadName(rs.getString("thread"));
-                session.setName(rs.getString("apiName"));
-                session.setUserAgent(rs.getString("userAgt"));
-                session.setUser(rs.getString("user"));
-                session.setInstanceId(rs.getObject("instanceEnv", UUID.class));
-                session.setCacheControl(rs.getString("cacheControl"));
-                session.setOs(rs.getString("os"));
-                session.setRe(rs.getString("re"));
-                session.setAddress(rs.getString("address"));
-                session.setAppName(rs.getString("appName"));
-                session.setRequestsMask(rs.getInt("mask"));
+                session.setId(rs.getObject(COLUMN_ID, UUID.class));
+                session.setMethod(rs.getString(COLUMN_METHOD));
+                session.setProtocol(rs.getString(COLUMN_PROTOCOL));
+                session.setHost(rs.getString(COLUMN_HOST));
+                session.setPort(rs.getInt(COLUMN_PORT));
+                session.setPath(rs.getString(COLUMN_PATH));
+                session.setQuery(rs.getString(COLUMN_QUERY));
+                session.setContentType((rs.getString(COLUMN_MEDIA)));
+                session.setAuthScheme((rs.getString(COLUMN_AUTH)));
+                session.setStatus(rs.getShort(COLUMN_STATUS));
+                session.setInDataSize(rs.getLong(COLUMN_SIZE_IN));
+                session.setOutDataSize(rs.getLong(COLUMN_SIZE_OUT));
+                session.setInContentEncoding(rs.getString(COLUMN_CONTENT_ENCODING_IN));
+                session.setOutContentEncoding(rs.getString(COLUMN_CONTENT_ENCODING_OUT));
+                session.setStart(fromNullableTimestamp(rs.getTimestamp(COLUMN_START)));
+                session.setEnd(fromNullableTimestamp(rs.getTimestamp(COLUMN_END)));
+                session.setThreadName(rs.getString(COLUMN_THREAD));
+                session.setName(rs.getString(COLUMN_API_NAME));
+                session.setUserAgent(rs.getString(COLUMN_USER_AGENT));
+                session.setUser(rs.getString(COLUMN_USER));
+                session.setInstanceId(rs.getObject(COLUMN_INSTANCE_ENV, UUID.class));
+                session.setCacheControl(rs.getString(COLUMN_CACHE_CONTROL));
+                session.setOs(rs.getString(COLUMN_OS));
+                session.setRe(rs.getString(COLUMN_RE));
+                session.setAddress(rs.getString(COLUMN_ADDRESS));
+                session.setAppName(rs.getString(COLUMN_APP_NAME));
+                session.setRequestsMask(rs.getInt(COLUMN_MASK));
                 if(SessionEventMask.JDBC.is(session.getRequestsMask())) {
                     session.setDatabaseRequests(new ArrayList<>());
                 }
@@ -374,20 +377,20 @@ public class RequestService {
             List<Session> sessions = new ArrayList<>();
             while(rs.next()) {
                 MainSessionWrapper main = new MainSessionWrapper();
-                main.setId(rs.getObject("id", java.util.UUID.class));
-                main.setName(rs.getString("name"));
-                main.setStart(fromNullableTimestamp(rs.getTimestamp("start")));
-                main.setEnd(fromNullableTimestamp(rs.getTimestamp("end")));
-                main.setType(rs.getString("type"));
-                main.setLocation(rs.getString("location"));
-                main.setThreadName(rs.getString("thread"));
-                main.setAppName(rs.getString("appName"));
-                main.setOs(rs.getString("os"));
-                main.setRe(rs.getString("re"));
-                main.setAddress(rs.getString("address"));
-                main.setUser(rs.getString("user"));
-                main.setInstanceId(rs.getObject("instanceEnv", java.util.UUID.class));
-                main.setRequestsMask(rs.getInt("mask"));
+                main.setId(rs.getObject(COLUMN_ID, java.util.UUID.class));
+                main.setName(rs.getString(COLUMN_NAME));
+                main.setStart(fromNullableTimestamp(rs.getTimestamp(COLUMN_START)));
+                main.setEnd(fromNullableTimestamp(rs.getTimestamp(COLUMN_END)));
+                main.setType(rs.getString(COLUMN_TYPE));
+                main.setLocation(rs.getString(COLUMN_LOCATION));
+                main.setThreadName(rs.getString(COLUMN_THREAD));
+                main.setAppName(rs.getString(COLUMN_APP_NAME));
+                main.setOs(rs.getString(COLUMN_OS));
+                main.setRe(rs.getString(COLUMN_RE));
+                main.setAddress(rs.getString(COLUMN_ADDRESS));
+                main.setUser(rs.getString(COLUMN_USER));
+                main.setInstanceId(rs.getObject(COLUMN_INSTANCE_ENV, java.util.UUID.class));
+                main.setRequestsMask(rs.getInt(COLUMN_MASK));
                 if(SessionEventMask.JDBC.is(main.getRequestsMask())) {
                     main.setDatabaseRequests(new ArrayList<>());
                 }
@@ -432,24 +435,24 @@ public class RequestService {
             List<RestRequestWrapper> outs = new ArrayList<>();
             while (rs.next()) {
                 RestRequestWrapper out = new RestRequestWrapper();
-                out.setSessionId(rs.getObject("parent", UUID.class));
-                out.setId(rs.getObject("id", UUID.class));
-                out.setProtocol(rs.getString("protocol"));
-                out.setHost(rs.getString("host"));
-                out.setPort(rs.getInt("port"));
-                out.setPath(rs.getString("path"));
-                out.setQuery(rs.getString("query"));
-                out.setMethod(rs.getString("method"));
-                out.setStatus(rs.getShort("status"));
-                out.setInDataSize(rs.getLong("sizeIn"));
-                out.setOutDataSize(rs.getLong("sizeOut"));
-                out.setInContentEncoding(rs.getString("contentEncodingIn"));
-                out.setOutContentEncoding(rs.getString("contentEncodingOut"));
-                out.setStart(fromNullableTimestamp(rs.getTimestamp("start")));
-                out.setEnd(fromNullableTimestamp(rs.getTimestamp("end")));
-                out.setThreadName(rs.getString("thread"));
-                out.setLinked(rs.getBoolean("linked"));
-                out.setAuthScheme(rs.getString("auth"));
+                out.setSessionId(rs.getObject(COLUMN_PARENT, UUID.class));
+                out.setId(rs.getObject(COLUMN_ID, UUID.class));
+                out.setProtocol(rs.getString(COLUMN_PROTOCOL));
+                out.setHost(rs.getString(COLUMN_HOST));
+                out.setPort(rs.getInt(COLUMN_PORT));
+                out.setPath(rs.getString(COLUMN_PATH));
+                out.setQuery(rs.getString(COLUMN_QUERY));
+                out.setMethod(rs.getString(COLUMN_METHOD));
+                out.setStatus(rs.getShort(COLUMN_STATUS));
+                out.setInDataSize(rs.getLong(COLUMN_SIZE_IN));
+                out.setOutDataSize(rs.getLong(COLUMN_SIZE_OUT));
+                out.setInContentEncoding(rs.getString(COLUMN_CONTENT_ENCODING_IN));
+                out.setOutContentEncoding(rs.getString(COLUMN_CONTENT_ENCODING_OUT));
+                out.setStart(fromNullableTimestamp(rs.getTimestamp(COLUMN_START)));
+                out.setEnd(fromNullableTimestamp(rs.getTimestamp(COLUMN_END)));
+                out.setThreadName(rs.getString(COLUMN_THREAD));
+                out.setLinked(rs.getBoolean(COLUMN_LINKED));
+                out.setAuthScheme(rs.getString(COLUMN_AUTH));
                 outs.add(out);
             }
             return outs;
@@ -475,22 +478,22 @@ public class RequestService {
             List<DatabaseRequestWrapper> outs = new ArrayList<>();
             while (rs.next()) {
                 DatabaseRequestWrapper out = new DatabaseRequestWrapper();
-                out.setSessionId(rs.getObject("parent", UUID.class));
-                out.setId(rs.getObject("id", UUID.class));
-                out.setHost(rs.getString("host"));
-                out.setPort(rs.getInt("port"));
-                out.setName(rs.getString("db"));
-                out.setStart(fromNullableTimestamp(rs.getTimestamp("start")));
-                out.setEnd(fromNullableTimestamp(rs.getTimestamp("end")));
-                out.setUser(rs.getString("user"));
-                out.setThreadName(rs.getString("thread"));
-                out.setDriverVersion(rs.getString("driver"));
-                out.setProductName(rs.getString("dbName"));
-                out.setProductVersion(rs.getString("dbVersion"));
-                out.setStatus(rs.getShort("status"));
+                out.setSessionId(rs.getObject(COLUMN_PARENT, UUID.class));
+                out.setId(rs.getObject(COLUMN_ID, UUID.class));
+                out.setHost(rs.getString(COLUMN_HOST));
+                out.setPort(rs.getInt(COLUMN_PORT));
+                out.setName(rs.getString(COLUMN_DB));
+                out.setStart(fromNullableTimestamp(rs.getTimestamp(COLUMN_START)));
+                out.setEnd(fromNullableTimestamp(rs.getTimestamp(COLUMN_END)));
+                out.setUser(rs.getString(COLUMN_USER));
+                out.setThreadName(rs.getString(COLUMN_THREAD));
+                out.setDriverVersion(rs.getString(COLUMN_DRIVER));
+                out.setProductName(rs.getString(COLUMN_DB_NAME));
+                out.setProductVersion(rs.getString(COLUMN_DB_VERSION));
+                out.setStatus(rs.getShort(COLUMN_STATUS));
                 out.setActions(new ArrayList<>());
-                out.setCommand(rs.getString("command"));
-                out.setSchema(rs.getString("schema"));
+                out.setCommand(rs.getString(COLUMN_COMMAND));
+                out.setSchema(rs.getString(COLUMN_SCHEMA));
                 outs.add(out);
             }
             return outs;
@@ -515,19 +518,19 @@ public class RequestService {
             List<FtpRequestWrapper> outs = new ArrayList<>();
             while (rs.next()) {
                 FtpRequestWrapper out = new FtpRequestWrapper();
-                out.setSessionId(rs.getObject("parent", UUID.class));
-                out.setId(rs.getObject("id", UUID.class));
-                out.setHost(rs.getString("host"));
-                out.setPort(rs.getInt("port"));
-                out.setProtocol(rs.getString("protocol"));
-                out.setServerVersion(rs.getString("serverVersion"));
-                out.setClientVersion(rs.getString("clientVersion"));
-                out.setStart(fromNullableTimestamp(rs.getTimestamp("start")));
-                out.setEnd(fromNullableTimestamp(rs.getTimestamp("end")));
-                out.setCommand(rs.getString("command"));
-                out.setUser(rs.getString("user"));
-                out.setThreadName(rs.getString("thread"));
-                out.setStatus(rs.getShort("status"));
+                out.setSessionId(rs.getObject(COLUMN_PARENT, UUID.class));
+                out.setId(rs.getObject(COLUMN_ID, UUID.class));
+                out.setHost(rs.getString(COLUMN_HOST));
+                out.setPort(rs.getInt(COLUMN_PORT));
+                out.setProtocol(rs.getString(COLUMN_PROTOCOL));
+                out.setServerVersion(rs.getString(COLUMN_SERVER_VERSION));
+                out.setClientVersion(rs.getString(COLUMN_CLIENT_VERSION));
+                out.setStart(fromNullableTimestamp(rs.getTimestamp(COLUMN_START)));
+                out.setEnd(fromNullableTimestamp(rs.getTimestamp(COLUMN_END)));
+                out.setCommand(rs.getString(COLUMN_COMMAND));
+                out.setUser(rs.getString(COLUMN_USER));
+                out.setThreadName(rs.getString(COLUMN_THREAD));
+                out.setStatus(rs.getShort(COLUMN_STATUS));
                 out.setActions(new ArrayList<>());
                 outs.add(out);
             }
@@ -552,16 +555,16 @@ public class RequestService {
             List<MailRequestWrapper> outs = new ArrayList<>();
             while (rs.next()) {
                 MailRequestWrapper out = new MailRequestWrapper();
-                out.setSessionId(rs.getObject("parent", UUID.class));
-                out.setId(rs.getObject("id", UUID.class));
-                out.setHost(rs.getString("host"));
-                out.setPort(rs.getInt("port"));
-                out.setStart(fromNullableTimestamp(rs.getTimestamp("start")));
-                out.setEnd(fromNullableTimestamp(rs.getTimestamp("end")));
-                out.setCommand(rs.getString("command"));
-                out.setUser(rs.getString("user"));
-                out.setThreadName(rs.getString("thread"));
-                out.setStatus(rs.getShort("status"));
+                out.setSessionId(rs.getObject(COLUMN_PARENT, UUID.class));
+                out.setId(rs.getObject(COLUMN_ID, UUID.class));
+                out.setHost(rs.getString(COLUMN_HOST));
+                out.setPort(rs.getInt(COLUMN_PORT));
+                out.setStart(fromNullableTimestamp(rs.getTimestamp(COLUMN_START)));
+                out.setEnd(fromNullableTimestamp(rs.getTimestamp(COLUMN_END)));
+                out.setCommand(rs.getString(COLUMN_COMMAND));
+                out.setUser(rs.getString(COLUMN_USER));
+                out.setThreadName(rs.getString(COLUMN_THREAD));
+                out.setStatus(rs.getShort(COLUMN_STATUS));
                 out.setActions(new ArrayList<>());
                 outs.add(out);
             }
@@ -586,17 +589,17 @@ public class RequestService {
             List<DirectoryRequestWrapper> outs = new ArrayList<>();
             while (rs.next()) {
                 DirectoryRequestWrapper out = new DirectoryRequestWrapper();
-                out.setSessionId(rs.getObject("parent", UUID.class));
-                out.setId(rs.getObject("id", UUID.class));
-                out.setHost(rs.getString("host"));
-                out.setPort(rs.getInt("port"));
-                out.setProtocol(rs.getString("protocol"));
-                out.setStart(fromNullableTimestamp(rs.getTimestamp("start")));
-                out.setEnd(fromNullableTimestamp(rs.getTimestamp("end")));
-                out.setCommand(rs.getString("command"));
-                out.setUser(rs.getString("user"));
-                out.setThreadName(rs.getString("thread"));
-                out.setStatus(rs.getShort("status"));
+                out.setSessionId(rs.getObject(COLUMN_PARENT, UUID.class));
+                out.setId(rs.getObject(COLUMN_ID, UUID.class));
+                out.setHost(rs.getString(COLUMN_HOST));
+                out.setPort(rs.getInt(COLUMN_PORT));
+                out.setProtocol(rs.getString(COLUMN_PROTOCOL));
+                out.setStart(fromNullableTimestamp(rs.getTimestamp(COLUMN_START)));
+                out.setEnd(fromNullableTimestamp(rs.getTimestamp(COLUMN_END)));
+                out.setCommand(rs.getString(COLUMN_COMMAND));
+                out.setUser(rs.getString(COLUMN_USER));
+                out.setThreadName(rs.getString(COLUMN_THREAD));
+                out.setStatus(rs.getShort(COLUMN_STATUS));
                 out.setActions(new ArrayList<>());
                 outs.add(out);
             }
@@ -617,7 +620,7 @@ public class RequestService {
                         instance.namespace().eq(namespace)
                 )
                 .order(request.host().order());
-        return store.execute(v.compose(store), toListMapper((rs, row) -> rs.getString("host")));
+        return store.execute(v.compose(store), toListMapper((rs, row) -> rs.getString(COLUMN_HOST)));
     }
 
     public Collection<String> getRequestSchema(String namespace, Instant start, Instant end, String host){
@@ -633,14 +636,11 @@ public class RequestService {
                         databaseRequest.start().ge(start).and(databaseRequest.start().lt(end)).and(databaseRequest.host().eq(host)),
                         instance.namespace().eq(namespace)
                 );
-        return store.execute(v.compose(store), toListMapper((rs, row) -> rs.getString("schema")));
+        return store.execute(v.compose(store), toListMapper((rs, row) -> rs.getString(COLUMN_SCHEMA)));
     }
 
     public static ExceptionTrace getExceptionInfoIfNotNull(String className, String message, StackTraceRow[] stackTraceRows) {
-        if(className != null || message != null) {
-            return new ExceptionTrace(className, message, stackTraceRows, null);
-        }
-        return null;
+        return Mappers.getExceptionInfoIfNotNull(className, message, stackTraceRows);
     }
 
     public List<Map<String, Object>> getDatabaseSize() {
