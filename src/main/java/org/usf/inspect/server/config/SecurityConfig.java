@@ -7,7 +7,6 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.security.authentication.ProviderManager;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
@@ -29,13 +28,11 @@ public class SecurityConfig {
     @Order(1)
     @ConditionalOnProperty(name = "spring.security.enabled", havingValue = "true")
     public SecurityFilterChain basicSecurityFilterChain(HttpSecurity http, JdbcTemplate jdbc) {
-    	 var provider = new NamespaceAuthenticationCacheProvider(jdbc, passwordEncoder()); 
-	    var manager = new ProviderManager(provider); 
     	return http
     			.csrf(AbstractHttpConfigurer::disable)
     			.cors(withDefaults())
     			.securityMatcher("/v5/trace/**")
-    			.authenticationManager(manager)
+    			.authenticationProvider(new NamespaceAuthenticationCacheProvider(jdbc, passwordEncoder()))
     			.httpBasic(withDefaults())
     			.authorizeHttpRequests(auth -> auth.anyRequest().authenticated())
     			.build();
