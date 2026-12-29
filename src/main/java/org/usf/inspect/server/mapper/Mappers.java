@@ -4,6 +4,7 @@ import static java.util.Optional.ofNullable;
 import static org.usf.inspect.server.JsonUtils.defaultMapper;
 import static org.usf.inspect.server.JsonUtils.fromJson;
 import static org.usf.inspect.server.Utils.fromNullableTimestamp;
+import static org.usf.inspect.server.erm.ViewRegistryConstant.*;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -37,35 +38,38 @@ import tools.jackson.core.JacksonException;
 import tools.jackson.core.type.TypeReference;
 
 public class Mappers {
+    private Mappers() {
+        /* This utility class should not be instantiated */
+    }
+
     public static ResultSetMapper<InstanceEnvironment> instanceEnvironmentResultSetMapper() {
         return rs -> {
             if (rs.next()) {
                 var instanceEnvironment = new InstanceEnvironment(
                         rs.getObject("id", UUID.class),
-                        fromNullableTimestamp(rs.getTimestamp("start")),
-                        InstanceType.valueOf(rs.getString("type")),
-                        rs.getString("appName"),
-                        rs.getString("version"),
-                        rs.getString("environement"),
-                        rs.getString("address"),
-                        rs.getString("os"),
-                        rs.getString("re"),
-                        rs.getString("user"),
-                        rs.getString("branch"),
-                        rs.getString("hash"),
-                        rs.getString("collector"),
-                        rs.getString("additionalProperties") != null
+                        fromNullableTimestamp(rs.getTimestamp(COLUMN_START)),
+                        InstanceType.valueOf(rs.getString(COLUMN_TYPE)),
+                        rs.getString(COLUMN_APP_NAME),
+                        rs.getString(COLUMN_VERSION),
+                        rs.getString(COLUMN_ENVIRONEMENT),
+                        rs.getString(COLUMN_ADDRESS),
+                        rs.getString(COLUMN_OS),
+                        rs.getString(COLUMN_RE),
+                        rs.getString(COLUMN_USER),
+                        rs.getString(COLUMN_BRANCH),
+                        rs.getString(COLUMN_HASH),
+                        rs.getString(COLUMN_COLLECTOR),
+                        rs.getString(COLUMN_ADDITIONAL_PROPERTIES) != null
                                 ? defaultMapper.readValue(
-                                rs.getString("additionalProperties"),
-                                new TypeReference<Map<String, String>>() {})
+                                rs.getString(COLUMN_ADDITIONAL_PROPERTIES),
+                                new TypeReference<>() {
+                                })
                                 : null,
-                        fromJson(rs.getString("configuration"), InspectCollectorProperties.class)
-                        //rs.getString(ADDITIONAL_PROPERTIES.reference()) != null ? mapper.readValue(rs.getString(ADDITIONAL_PROPERTIES.reference()), new TypeReference<Map<String, String>>() {}) : null,
-                        //rs.getString(CONFIGURATION.reference()) != null ? mapper.readValue(rs.getString(CONFIGURATION.reference()), InspectCollectorConfiguration.class) : null
+                        fromJson(rs.getString(COLUMN_CONFIGURATION), InspectCollectorProperties.class)
                 );
-                instanceEnvironment.setResource(fromJson(rs.getString("resource"), MachineResource.class));
-                instanceEnvironment.setEnd(fromNullableTimestamp(rs.getTimestamp("end")));
-                instanceEnvironment.setNamespace(rs.getString("namespace"));
+                instanceEnvironment.setResource(fromJson(rs.getString(COLUMN_RESOURCE), MachineResource.class));
+                instanceEnvironment.setEnd(fromNullableTimestamp(rs.getTimestamp(COLUMN_END)));
+                instanceEnvironment.setNamespace(rs.getString(COLUMN_NAMESPACE));
                 return instanceEnvironment;
             }
             return null;
@@ -75,12 +79,12 @@ public class Mappers {
     public static RowMapper<ReportEvent> logEntryRowMapper() {
         return (rs, row) -> {
                 return new ReportEvent(
-                        fromNullableTimestamp(rs.getTimestamp("start")),
+                        fromNullableTimestamp(rs.getTimestamp(COLUMN_START)),
                         null,
                         null,
                         rs.getString("logMessage"),
                         null,
-                        rs.getString("stacktrace") != null ? defaultMapper.readValue(rs.getString("stacktrace"), new TypeReference<StackTraceRow[]>() {
+                        rs.getString(COLUMN_STACKTRACE) != null ? defaultMapper.readValue(rs.getString(COLUMN_STACKTRACE), new TypeReference<StackTraceRow[]>() {
                         }) : null
                 );
         };
@@ -89,10 +93,10 @@ public class Mappers {
     public static RowMapper<TraceBatch> instanceTraceRowMapper() {
         return (rs, row) ->
                 new TraceBatch(
-                		fromNullableTimestamp(rs.getTimestamp("start")),
+                        fromNullableTimestamp(rs.getTimestamp(COLUMN_START)),
                 		rs.getInt("attempts"),
 //                        rs.getString("filename"),
-                        rs.getObject("instanceEnv", UUID.class),
+                        rs.getObject(COLUMN_INSTANCE_ENV, UUID.class),
                         rs.getInt("traceCount"),
                         rs.getInt("pending"),
                         0
@@ -102,7 +106,7 @@ public class Mappers {
     public static RowMapper<SystemMetrics> machineResourceUsageRowMapper() {
         return (rs, row) ->
                 new SystemMetrics(
-                        fromNullableTimestamp(rs.getTimestamp("start")),
+                        fromNullableTimestamp(rs.getTimestamp(COLUMN_START)),
                         rs.getInt("usedHeap"),
                         rs.getInt("commitedHeap"),
                         rs.getInt("usedDiskSpace"),
@@ -115,12 +119,12 @@ public class Mappers {
     public static RestSessionDto defaultRestSession(ResultSet rs) throws SQLException {
         var restSession = new RestSessionDto();
         restSession.setId(rs.getObject("id", UUID.class));
-        restSession.setMethod(rs.getString("method"));
-        restSession.setProtocol(rs.getString("protocol"));
+        restSession.setMethod(rs.getString(COLUMN_METHOD));
+        restSession.setProtocol(rs.getString(COLUMN_PROTOCOL));
         restSession.setPath(rs.getString("path"));
         restSession.setQuery(rs.getString("query"));
-        restSession.setStatus(rs.getShort("status"));
-        restSession.setStart(fromNullableTimestamp(rs.getTimestamp("start")));
+        restSession.setStatus(rs.getShort(COLUMN_STATUS));
+        restSession.setStart(fromNullableTimestamp(rs.getTimestamp(COLUMN_START)));
         restSession.setEnd(fromNullableTimestamp(rs.getTimestamp("end")));
         restSession.setName(rs.getString("apiName"));
         restSession.setUser(rs.getString("user"));
@@ -130,7 +134,7 @@ public class Mappers {
     public static RowMapper<RestSessionDto> restSessionRowMapper() {
         return (rs, row) -> {
             RestSessionDto out = defaultRestSession(rs);
-            out.setAppName(rs.getString("appName"));
+            out.setAppName(rs.getString(COLUMN_APP_NAME));
             return out;
         };
     }
@@ -147,10 +151,10 @@ public class Mappers {
                 out.setOutDataSize(rs.getLong("sizeOut"));
                 out.setInContentEncoding(rs.getString("contentEncodingIn"));
                 out.setOutContentEncoding(rs.getString("contentEncodingOut"));
-                out.setThreadName(rs.getString("thread"));
+                out.setThreadName(rs.getString(COLUMN_THREAD));
                 out.setUserAgent(rs.getString("userAgt"));
                 out.setRequestsMask(rs.getInt("mask"));
-                out.setInstanceId(rs.getObject("instanceEnv", UUID.class));
+                out.setInstanceId(rs.getObject(COLUMN_INSTANCE_ENV, UUID.class));
                 out.setCacheControl(rs.getString("cacheControl"));
                 out.setLinked(rs.getBoolean("linked"));
                 out.setAsyncDuration(rs.getObject("asyncDuration", Long.class));
@@ -171,11 +175,11 @@ public class Mappers {
     public static RowMapper<HttpSessionStage> restSessionStageRowMapper(){
         return (rs, row) -> {
             HttpSessionStage out = new HttpSessionStage(
-                    rs.getObject("parent", UUID.class), // ou "requestId" selon alias SQL
-                    rs.getInt("order")
+                    rs.getObject(COLUMN_PARENT, UUID.class), // ou "requestId" selon alias SQL
+                    rs.getInt(COLUMN_ORDER)
             );
             out.setName(rs.getString("name"));
-            out.setStart(fromNullableTimestamp(rs.getTimestamp("start")));
+            out.setStart(fromNullableTimestamp(rs.getTimestamp(COLUMN_START)));
             out.setEnd(fromNullableTimestamp(rs.getTimestamp("end")));
             return out;
         };
@@ -185,15 +189,15 @@ public class Mappers {
         return (rs, row) -> {
             RestSession out = new RestSession();
             out.setId(rs.getObject("id", UUID.class));
-            out.setMethod(rs.getString("method"));
+            out.setMethod(rs.getString(COLUMN_METHOD));
             out.setPath(rs.getString("path"));
-            out.setStatus(rs.getShort("status"));
-            out.setStart(fromNullableTimestamp(rs.getTimestamp("start")));
+            out.setStatus(rs.getShort(COLUMN_STATUS));
+            out.setStart(fromNullableTimestamp(rs.getTimestamp(COLUMN_START)));
             out.setEnd(fromNullableTimestamp(rs.getTimestamp("end")));
             out.setName(rs.getString("apiName"));
             out.setUser(rs.getString("user"));
             out.setHost(rs.getString("host"));
-            out.setThreadName(rs.getString("thread"));
+            out.setThreadName(rs.getString(COLUMN_THREAD));
             return out;
         };
     }
@@ -202,20 +206,20 @@ public class Mappers {
         var mainSession = new MainSessionDto();
         mainSession.setId(rs.getObject("id", UUID.class));
         mainSession.setType(rs.getString("type"));
-        mainSession.setStart(fromNullableTimestamp(rs.getTimestamp("start")));
+        mainSession.setStart(fromNullableTimestamp(rs.getTimestamp(COLUMN_START)));
         mainSession.setEnd(fromNullableTimestamp(rs.getTimestamp("end")));
         mainSession.setName(rs.getString("name"));
         mainSession.setUser(rs.getString("user"));
-        mainSession.setLocation(rs.getString("location"));
-        mainSession.setStatus(rs.getShort("status"));
+        mainSession.setLocation(rs.getString(COLUMN_LOCATION));
+        mainSession.setStatus(rs.getShort(COLUMN_STATUS));
         return mainSession;
     }
 
     public static RowMapper<MainSessionDto> mainSessionRowMapper(){
         return (rs, row) -> {
             MainSessionDto out = defaultMainSession(rs);
-            out.setAddress(rs.getString("address"));
-            out.setAppName(rs.getString("appName"));
+            out.setAddress(rs.getString(COLUMN_ADDRESS));
+            out.setAppName(rs.getString(COLUMN_APP_NAME));
             return out;
         };
     }
@@ -226,8 +230,8 @@ public class Mappers {
                 MainSession out = defaultMainSession(rs);
                 out.setType(rs.getString("type"));
                 out.setAsyncDuration(rs.getObject("asyncDuration", Long.class));
-                out.setThreadName(rs.getString("thread"));
-                out.setInstanceId(rs.getObject("instanceEnv", UUID.class));
+                out.setThreadName(rs.getString(COLUMN_THREAD));
+                out.setInstanceId(rs.getObject(COLUMN_INSTANCE_ENV, UUID.class));
                 out.setRequestsMask(rs.getInt("mask"));
                 return out;
             }
@@ -240,11 +244,11 @@ public class Mappers {
             MainSession out = new MainSession();
             out.setId(rs.getObject("id", UUID.class)); // add value of nullable
             out.setName(rs.getString("name"));
-            out.setStart(fromNullableTimestamp(rs.getTimestamp("start")));
+            out.setStart(fromNullableTimestamp(rs.getTimestamp(COLUMN_START)));
             out.setEnd(fromNullableTimestamp(rs.getTimestamp("end")));
             out.setType(rs.getString("type"));
-            out.setLocation(rs.getString("location"));
-            out.setThreadName(rs.getString("thread"));
+            out.setLocation(rs.getString(COLUMN_LOCATION));
+            out.setThreadName(rs.getString(COLUMN_THREAD));
             return out;
         };
     }
@@ -252,16 +256,16 @@ public class Mappers {
     public static RestRequestDto defaultRestRequest(ResultSet rs) throws SQLException {
         RestRequestDto out = new RestRequestDto();
         out.setId(rs.getObject("id", UUID.class));
-        out.setSessionId(rs.getObject("parent", UUID.class));
-        out.setProtocol(rs.getString("protocol"));
+        out.setSessionId(rs.getObject(COLUMN_PARENT, UUID.class));
+        out.setProtocol(rs.getString(COLUMN_PROTOCOL));
         out.setHost(rs.getString("host"));
         out.setPath(rs.getString("path"));
         out.setQuery(rs.getString("query"));
-        out.setMethod(rs.getString("method"));
-        out.setStatus(rs.getShort("status"));
-        out.setStart(fromNullableTimestamp(rs.getTimestamp("start")));
+        out.setMethod(rs.getString(COLUMN_METHOD));
+        out.setStatus(rs.getShort(COLUMN_STATUS));
+        out.setStart(fromNullableTimestamp(rs.getTimestamp(COLUMN_START)));
         out.setEnd(fromNullableTimestamp(rs.getTimestamp("end")));
-        out.setThreadName(rs.getString("thread"));
+        out.setThreadName(rs.getString(COLUMN_THREAD));
         out.setUser(rs.getString("user"));
         out.setBodyContent(rs.getString("bodyContent"));
         out.setLinked(rs.getBoolean("linked"));
@@ -278,7 +282,7 @@ public class Mappers {
                 out.setInContentEncoding(rs.getString("contentEncodingIn"));
                 out.setOutContentEncoding(rs.getString("contentEncodingOut"));
                 out.setAuthScheme(rs.getString("auth"));
-                out.setInstanceId(rs.getObject("instanceEnv", UUID.class));
+                out.setInstanceId(rs.getObject(COLUMN_INSTANCE_ENV, UUID.class));
                 return out;
             }
             return null;
@@ -292,17 +296,17 @@ public class Mappers {
     public static RowMapper<HttpRequestStage> restRequestStageRowMapper() {
         return (rs, row) -> {
             HttpRequestStage out = new HttpRequestStage(
-                    rs.getObject("parent", UUID.class), // adapte au vrai alias SQL
-                    rs.getInt("order")
+                    rs.getObject(COLUMN_PARENT, UUID.class), // adapte au vrai alias SQL
+                    rs.getInt(COLUMN_ORDER)
             );
             out.setName(rs.getString("name"));
-            out.setStart(fromNullableTimestamp(rs.getTimestamp("start")));
+            out.setStart(fromNullableTimestamp(rs.getTimestamp(COLUMN_START)));
             out.setEnd(fromNullableTimestamp(rs.getTimestamp("end")));
             out.setException(getExceptionInfoIfNotNull(
-                    rs.getString("errType"),
-                    rs.getString("errMsg"),
-                    rs.getString("stacktrace") != null
-                            ? defaultMapper.readValue(rs.getString("stacktrace"), new TypeReference<StackTraceRow[]>() {})
+                    rs.getString(COLUMN_ERROR_TYPE),
+                    rs.getString(COLUMN_ERROR_MESSAGE),
+                    rs.getString(COLUMN_STACKTRACE) != null
+                            ? defaultMapper.readValue(rs.getString(COLUMN_STACKTRACE), new TypeReference<StackTraceRow[]>() {})
                             : null
             ));
             return out;
@@ -314,13 +318,13 @@ public class Mappers {
             LocalRequest out = new LocalRequest();
             out.setId(rs.getObject("id", UUID.class));
             out.setName(rs.getString("name"));
-            out.setLocation(rs.getString("location"));
-            out.setStart(fromNullableTimestamp(rs.getTimestamp("start")));
+            out.setLocation(rs.getString(COLUMN_LOCATION));
+            out.setStart(fromNullableTimestamp(rs.getTimestamp(COLUMN_START)));
             out.setEnd(fromNullableTimestamp(rs.getTimestamp("end")));
             out.setUser(rs.getString("user"));
-            out.setThreadName(rs.getString("thread"));
+            out.setThreadName(rs.getString(COLUMN_THREAD));
             out.setType(rs.getString("type"));
-            out.setStatus(rs.getShort("status"));
+            out.setStatus(rs.getShort(COLUMN_STATUS));
             return out;
         };
     }
@@ -328,17 +332,17 @@ public class Mappers {
     private static DatabaseRequestDto defaultDatabaseRequest(ResultSet rs) throws SQLException {
         DatabaseRequestDto out = new DatabaseRequestDto();
         out.setId(rs.getObject("id", UUID.class));
-        out.setSessionId(rs.getObject("parent", UUID.class));
+        out.setSessionId(rs.getObject(COLUMN_PARENT, UUID.class));
         out.setHost(rs.getString("host"));
         out.setName(rs.getString("db"));
-        out.setStart(fromNullableTimestamp(rs.getTimestamp("start")));
+        out.setStart(fromNullableTimestamp(rs.getTimestamp(COLUMN_START)));
         out.setEnd(fromNullableTimestamp(rs.getTimestamp("end")));
         out.setUser(rs.getString("user"));
-        out.setThreadName(rs.getString("thread"));
-        out.setCommand(rs.getString("command"));
+        out.setThreadName(rs.getString(COLUMN_THREAD));
+        out.setCommand(rs.getString(COLUMN_COMMAND ));
         out.setSchema(rs.getString("schema"));
         out.setProductName(rs.getString("dbName"));
-        out.setStatus(rs.getShort("status"));
+        out.setStatus(rs.getShort(COLUMN_STATUS));
         return out;
     }
 
@@ -353,7 +357,7 @@ public class Mappers {
                 out.setDriverVersion(rs.getString("driver"));
                 out.setProductVersion(rs.getString("dbVersion"));
                 out.setPort(rs.getInt("port"));
-                out.setInstanceId(rs.getObject("instanceEnv", UUID.class));
+                out.setInstanceId(rs.getObject(COLUMN_INSTANCE_ENV, UUID.class));
                 return out;
             }
             return null;
@@ -363,19 +367,19 @@ public class Mappers {
     public static RowMapper<DatabaseRequestStage> databaseRequestStageRowMapper(){
         return (rs, row) -> {
             DatabaseRequestStage out = new DatabaseRequestStage(
-                    rs.getObject("parent", UUID.class), // adapte au vrai alias SQL
-                    rs.getInt("order")
+                    rs.getObject(COLUMN_PARENT, UUID.class), // adapte au vrai alias SQL
+                    rs.getInt(COLUMN_ORDER)
             );
             out.setName(rs.getString("name"));
-            out.setStart(fromNullableTimestamp(rs.getTimestamp("start")));
+            out.setStart(fromNullableTimestamp(rs.getTimestamp(COLUMN_START)));
             out.setEnd(fromNullableTimestamp(rs.getTimestamp("end")));
-            out.setCommand(rs.getString("command"));
-            out.setPayload(fromJson(rs.getString("payload"), StagePayload.class));
+            out.setCommand(rs.getString(COLUMN_COMMAND ));
+            out.setPayload(fromJson(rs.getString(COLUMN_PAYLOAD), StagePayload.class));
                 out.setException(getExceptionInfoIfNotNull(
-                        rs.getString("errType"),
-                        rs.getString("errMsg"),
-                        rs.getString("stacktrace") != null
-                                ? defaultMapper.readValue(rs.getString("stacktrace"), new TypeReference<StackTraceRow[]>() {})
+                        rs.getString(COLUMN_ERROR_TYPE),
+                        rs.getString(COLUMN_ERROR_MESSAGE),
+                        rs.getString(COLUMN_STACKTRACE) != null
+                                ? defaultMapper.readValue(rs.getString(COLUMN_STACKTRACE), new TypeReference<StackTraceRow[]>() {})
                                 : null
                 ));
             return out;
@@ -385,14 +389,14 @@ public class Mappers {
     private static FtpRequestDto defaultFtpRequest(ResultSet rs) throws SQLException {
         FtpRequestDto out = new FtpRequestDto();
         out.setId(rs.getObject("id", UUID.class));
-        out.setSessionId(rs.getObject("parent", UUID.class));
+        out.setSessionId(rs.getObject(COLUMN_PARENT, UUID.class));
         out.setHost(rs.getString("host"));
-        out.setStart(fromNullableTimestamp(rs.getTimestamp("start")));
+        out.setStart(fromNullableTimestamp(rs.getTimestamp(COLUMN_START)));
         out.setEnd(fromNullableTimestamp(rs.getTimestamp("end")));
-        out.setThreadName(rs.getString("thread"));
+        out.setThreadName(rs.getString(COLUMN_THREAD));
         out.setUser(rs.getString("user"));
-        out.setStatus(rs.getShort("status"));
-        out.setCommand(rs.getString("command"));
+        out.setStatus(rs.getShort(COLUMN_STATUS));
+        out.setCommand(rs.getString(COLUMN_COMMAND ));
         return out;
     }
 
@@ -405,10 +409,10 @@ public class Mappers {
             if (rs.next()) {
                 FtpRequest out = defaultFtpRequest(rs);
                 out.setPort(rs.getInt("port"));
-                out.setProtocol(rs.getString("protocol"));
+                out.setProtocol(rs.getString(COLUMN_PROTOCOL));
                 out.setServerVersion(rs.getString("serverVersion"));
                 out.setClientVersion(rs.getString("clientVersion"));
-                out.setInstanceId(rs.getObject("instanceEnv", UUID.class));
+                out.setInstanceId(rs.getObject(COLUMN_INSTANCE_ENV, UUID.class));
                 return out;
             }
             return null;
@@ -418,19 +422,19 @@ public class Mappers {
     public static RowMapper<FtpRequestStage> ftpRequestStageRowMapper(){
         return (rs, row) -> {
             FtpRequestStage out = new FtpRequestStage(
-                    rs.getObject("parent", UUID.class), // adapte au vrai alias SQL
-                    rs.getInt("order")
+                    rs.getObject(COLUMN_PARENT, UUID.class), // adapte au vrai alias SQL
+                    rs.getInt(COLUMN_ORDER)
             );
             out.setName(rs.getString("name"));
-            out.setStart(fromNullableTimestamp(rs.getTimestamp("start")));
+            out.setStart(fromNullableTimestamp(rs.getTimestamp(COLUMN_START)));
             out.setEnd(fromNullableTimestamp(rs.getTimestamp("end")));
-            out.setCommand(rs.getString("command"));
-            out.setPayload(fromJson(rs.getString("payload"), StagePayload.class));
+            out.setCommand(rs.getString(COLUMN_COMMAND ));
+            out.setPayload(fromJson(rs.getString(COLUMN_PAYLOAD), StagePayload.class));
                 out.setException(getExceptionInfoIfNotNull(
-                        rs.getString("errType"),
-                        rs.getString("errMsg"),
-                        rs.getString("stacktrace") != null
-                                ? defaultMapper.readValue(rs.getString("stacktrace"), new TypeReference<StackTraceRow[]>() {})
+                        rs.getString(COLUMN_ERROR_TYPE),
+                        rs.getString(COLUMN_ERROR_MESSAGE),
+                        rs.getString(COLUMN_STACKTRACE) != null
+                                ? defaultMapper.readValue(rs.getString(COLUMN_STACKTRACE), new TypeReference<StackTraceRow[]>() {})
                                 : null
                 ));
             return out;
@@ -440,14 +444,14 @@ public class Mappers {
     private static MailRequestDto defaultSmtpRequest(ResultSet rs) throws SQLException{
         MailRequestDto out = new MailRequestDto();
         out.setId(rs.getObject("id", UUID.class));
-        out.setSessionId(rs.getObject("parent", UUID.class));
+        out.setSessionId(rs.getObject(COLUMN_PARENT, UUID.class));
         out.setHost(rs.getString("host"));
-        out.setStart(fromNullableTimestamp(rs.getTimestamp("start")));
+        out.setStart(fromNullableTimestamp(rs.getTimestamp(COLUMN_START)));
         out.setEnd(fromNullableTimestamp(rs.getTimestamp("end")));
-        out.setThreadName(rs.getString("thread"));
+        out.setThreadName(rs.getString(COLUMN_THREAD));
         out.setUser(rs.getString("user"));
-        out.setStatus(rs.getShort("status"));
-        out.setCommand(rs.getString("command"));
+        out.setStatus(rs.getShort(COLUMN_STATUS));
+        out.setCommand(rs.getString(COLUMN_COMMAND ));
         return out;
     }
 
@@ -460,7 +464,7 @@ public class Mappers {
             if (rs.next()) {
                 MailRequest out = defaultSmtpRequest(rs);
                 out.setPort(rs.getInt("port"));
-                out.setInstanceId(rs.getObject("instanceEnv", UUID.class));
+                out.setInstanceId(rs.getObject(COLUMN_INSTANCE_ENV, UUID.class));
                 return out;
             }
             return null;
@@ -470,18 +474,18 @@ public class Mappers {
     public static RowMapper<MailRequestStage> smtpRequestStageRowMapper(){
         return (rs, row) -> {
             MailRequestStage out = new MailRequestStage(
-                    rs.getObject("parent", UUID.class),
-                    rs.getInt("order")
+                    rs.getObject(COLUMN_PARENT, UUID.class),
+                    rs.getInt(COLUMN_ORDER)
             );
             out.setName(rs.getString("name"));
-            out.setCommand(rs.getString("command"));
-            out.setStart(fromNullableTimestamp(rs.getTimestamp("start")));
+            out.setCommand(rs.getString(COLUMN_COMMAND ));
+            out.setStart(fromNullableTimestamp(rs.getTimestamp(COLUMN_START)));
             out.setEnd(fromNullableTimestamp(rs.getTimestamp("end")));
                 out.setException(getExceptionInfoIfNotNull(
-                        rs.getString("errType"),
-                        rs.getString("errMsg"),
-                        rs.getString("stacktrace") != null
-                                ? defaultMapper.readValue(rs.getString("stacktrace"), new TypeReference<StackTraceRow[]>() {})
+                        rs.getString(COLUMN_ERROR_TYPE),
+                        rs.getString(COLUMN_ERROR_MESSAGE),
+                        rs.getString(COLUMN_STACKTRACE) != null
+                                ? defaultMapper.readValue(rs.getString(COLUMN_STACKTRACE), new TypeReference<StackTraceRow[]>() {})
                                 : null
                 ));
             return out;
@@ -505,12 +509,12 @@ public class Mappers {
         DirectoryRequestDto out = new DirectoryRequestDto();
         out.setId(rs.getObject("id", UUID.class));
         out.setHost(rs.getString("host"));
-        out.setStart(fromNullableTimestamp(rs.getTimestamp("start")));
+        out.setStart(fromNullableTimestamp(rs.getTimestamp(COLUMN_START)));
         out.setEnd(fromNullableTimestamp(rs.getTimestamp("end")));
-        out.setThreadName(rs.getString("thread"));
+        out.setThreadName(rs.getString(COLUMN_THREAD));
         out.setUser(rs.getString("user"));
-        out.setStatus(rs.getShort("status"));
-        out.setCommand(rs.getString("command"));
+        out.setStatus(rs.getShort(COLUMN_STATUS));
+        out.setCommand(rs.getString(COLUMN_COMMAND ));
         return out;
     }
 
@@ -522,10 +526,10 @@ public class Mappers {
         return rs -> {
             if (rs.next()) {
                 DirectoryRequest out = defaultLdapRequest(rs);
-                out.setSessionId(rs.getObject("parent", UUID.class));
+                out.setSessionId(rs.getObject(COLUMN_PARENT, UUID.class));
                 out.setPort(rs.getInt("port"));
-                out.setProtocol(rs.getString("protocol"));
-                out.setInstanceId(rs.getObject("instanceEnv", UUID.class));
+                out.setProtocol(rs.getString(COLUMN_PROTOCOL));
+                out.setInstanceId(rs.getObject(COLUMN_INSTANCE_ENV, UUID.class));
                 return out;
             }
             return null;
@@ -536,19 +540,19 @@ public class Mappers {
     public static RowMapper<DirectoryRequestStage> ldapRequestStageRowMapper(){
         return (rs, row) -> {
             var out = new DirectoryRequestStage(
-                    rs.getObject("parent", UUID.class), // adapte au vrai alias SQL
-                    rs.getInt("order")
+                    rs.getObject(COLUMN_PARENT, UUID.class), // adapte au vrai alias SQL
+                    rs.getInt(COLUMN_ORDER)
             );
             out.setName(rs.getString("name"));
-            out.setCommand(rs.getString("command"));
-            out.setStart(fromNullableTimestamp(rs.getTimestamp("start")));
+            out.setCommand(rs.getString(COLUMN_COMMAND ));
+            out.setStart(fromNullableTimestamp(rs.getTimestamp(COLUMN_START)));
             out.setEnd(fromNullableTimestamp(rs.getTimestamp("end")));
-            out.setPayload(fromJson(rs.getString("payload"), StagePayload.class));
+            out.setPayload(fromJson(rs.getString(COLUMN_PAYLOAD), StagePayload.class));
             out.setException(getExceptionInfoIfNotNull(
-                        rs.getString("errType"),
-                        rs.getString("errMsg"),
-                        rs.getString("stacktrace") != null
-                                ? defaultMapper.readValue(rs.getString("stacktrace"), new TypeReference<StackTraceRow[]>() {})
+                        rs.getString(COLUMN_ERROR_TYPE),
+                        rs.getString(COLUMN_ERROR_MESSAGE),
+                        rs.getString(COLUMN_STACKTRACE) != null
+                                ? defaultMapper.readValue(rs.getString(COLUMN_STACKTRACE), new TypeReference<StackTraceRow[]>() {})
                                 : null
                 ));
             return out;
@@ -559,7 +563,7 @@ public class Mappers {
         return rs -> {
             Map<Long, ExceptionTrace> out = new HashMap<>();
             while(rs.next()) {
-                out.put(rs.getLong("parent"), new ExceptionTrace(rs.getString("errType"), rs.getString("errMsg"), null, null));
+                out.put(rs.getLong(COLUMN_PARENT), new ExceptionTrace(rs.getString(COLUMN_ERROR_TYPE), rs.getString(COLUMN_ERROR_MESSAGE), null, null));
             }
             return out;
         };
@@ -568,13 +572,13 @@ public class Mappers {
     public static RowMapper<ExceptionTrace> exceptionRowMapper() {
         return (rs, row) -> {
             var exception = new ExceptionTrace(
-                    rs.getString("errType"),
-                    rs.getString("errMsg"),
-                    fromJson(rs.getString("stacktrace"), StackTraceRow[].class),
+                    rs.getString(COLUMN_ERROR_TYPE),
+                    rs.getString(COLUMN_ERROR_MESSAGE),
+                    fromJson(rs.getString(COLUMN_STACKTRACE), StackTraceRow[].class),
                     null
             );
-            exception.setTraceId(rs.getObject("parent", UUID.class));
-            exception.setOffset(rs.getLong("order"));
+            exception.setTraceId(rs.getObject(COLUMN_PARENT, UUID.class));
+            exception.setOffset(rs.getLong(COLUMN_ORDER));
             return exception;
         };
     }
@@ -583,12 +587,12 @@ public class Mappers {
     public static RowMapper<SessionEvent> sessionEventRowMapper(){
         return (rs, row) -> {
             return new SessionEvent(
-                    fromNullableTimestamp(rs.getTimestamp("start")),
-                    rs.getString("type"),
-                    rs.getString("value"),
-                    rs.getString("scope"), //TODO change it
-                    rs.getString("location"),
-                    rs.getObject("sessionId", UUID.class)
+                    fromNullableTimestamp(rs.getTimestamp(COLUMN_START)),
+                    rs.getString(COLUMN_TYPE),
+                    rs.getString(COLUMN_VALUE),
+                    rs.getString(COLUMN_SCOPE), //TODO change it
+                    rs.getString(COLUMN_LOCATION),
+                    rs.getObject(COLUMN_SESSION_ID, UUID.class)
             );
         };
     }
@@ -596,12 +600,12 @@ public class Mappers {
     public static RowMapper<SessionEventDto> sessionEventMapper(){
         return (rs, row) -> {
             var out = new SessionEventDto();
-            out.setInstant(fromNullableTimestamp(rs.getTimestamp("start")));
-            out.setType(rs.getString("type"));
-            out.setValue(rs.getString("value"));
-            out.setSessionId(rs.getObject("sessionId", UUID.class));
-            out.setNamespace(rs.getString("namespace"));
-            out.setAppName(rs.getString("appName"));
+            out.setInstant(fromNullableTimestamp(rs.getTimestamp(COLUMN_START)));
+            out.setType(rs.getString(COLUMN_TYPE));
+            out.setValue(rs.getString(COLUMN_VALUE));
+            out.setSessionId(rs.getObject(COLUMN_SESSION_ID, UUID.class));
+            out.setNamespace(rs.getString(COLUMN_NAMESPACE));
+            out.setAppName(rs.getString(COLUMN_APP_NAME));
             return out;
         };
     }
